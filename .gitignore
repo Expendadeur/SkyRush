@@ -1,0 +1,47 @@
+# ── Secrets (ne jamais commiter) ──
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+firebase_options.dart
+key.properties
+*.jks
+*.keystore
+
+# ── Node / backend ──
+node_modules/
+dist/
+build/
+npm-debug.log*
+*.log
+
+# ── Hardhat / blockchain ──
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+gas-report.txt
+
+# ── Flutter / Dart ──
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.packages
+frontend/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/ios/Pods/
+frontend/ios/.symlinks/
+
+# ── IDE / système ──
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

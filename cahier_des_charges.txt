@@ -1,0 +1,936 @@
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+CRASH GAME FBU 
+
+Plateforme de jeu Web3 — Modèle Bookmaker 
+
+Cahier des Charges Technique Complet 
+
+Version 1.0  |  Juin 2025 
+DOCUMENT CONFIDENTIEL 
+
+Projet 
+
+Crash Game FBU — Plateforme de jeu décentralisée 
+
+Développeur 
+
+Janvier NZAMBIMANA 
+
+Date 
+
+Version 
+
+Statut 
+
+Juin 2025 
+
+1.0 — Document de présentation partenaire 
+
+En recherche de partenaire / investisseur 
+
+Technologie 
+
+Flutter · Solidity · PostgreSQL · Node.js 
+
+Marché cible 
+
+Burundi — Franc Burundais (FBU) 
+
+Capital Initial 
+
+>=1.000.000 FBU 
+
+1. Vision et Objectif du Projet 
+
+Crash  Game  FBU  est  une  plateforme  de  jeu  décentralisée  inspirée  du  modèle  Aviator/1XBET,  adaptée  au  marché  burundais. 
+
+L'application fonctionne selon le modèle bookmaker : la maison (le développeur) constitue la contrepartie de chaque mise. Les 
+
+utilisateurs misent en Franc Burundais (FBU) via Lumicash ou Ecocash, et jouent au Crash Game — un jeu dont le multiplicateur 
+
+monte de 1.00× jusqu'à un point de crash imprévisible. 
+
+1.1 Le modèle économique en résumé 
+
+Règle fondamentale — Avantage maison 
+
+  55% des sessions → le joueur perd → son argent rejoint le capital de la maison 
+
+  45% des sessions → le joueur gagne → la maison le paie depuis son capital 
+
+  Espérance de gain par FBU misé : +0.10 FBU pour la maison (10% de marge nette) 
+
+  Le développeur = le bookmaker. Les pertes des joueurs = revenus du développeur. 
+
+Page 1 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+1.2 Pourquoi le Crash Game ? 
+
+Jeu viral et engageant — le multiplicateur qui monte en temps réel crée une tension psychologique forte 
+
+• 
+•  Modèle prouvé à l'échelle mondiale — Aviator (Spribe) génère des milliards de dollars par an 
+•  Adapté au mobile — Flutter permet une expérience fluide sur Android, iOS et web 
+• 
+Transparence possible — algorithme Provably Fair vérifiable par les joueurs 
+• 
+Simplicité — une seule décision : encaisser avant le crash. Accessible à tous. 
+
+2. Architecture Technique Complète 
+
+Le projet repose sur trois couches techniques indépendantes et interconnectées. Chaque couche a un rôle précis et peut être 
+développée et déployée séparément. 
+
+2.1 Vue d'ensemble des couches 
+
+┌─────────────────────────────────────────────────────────────────┐ 
+│              COUCHE 1 — FLUTTER (Frontend)                       │ 
+│  Mobile (Android/iOS)  │  Web (Chrome/Safari)  │  Desktop       │ 
+│  ┌──────────────┐  ┌───────────┐  ┌──────────┐  ┌────────────┐ │ 
+│  │  Crash UI    │  │ Wallet UI │  │Historique│  │Admin Panel │ │ 
+│  │  Courbe live │  │ FBU Solde │  │Sessions  │  │Capital     │ │ 
+│  └──────────────┘  └───────────┘  └──────────┘  └────────────┘ │ 
+└─────────────────────────┬───────────────────────────────────────┘ 
+                          │ Web3 Call (ethers.js / web3dart) 
+                          ▼ 
+┌─────────────────────────────────────────────────────────────────┐ 
+│              COUCHE 2 — BLOCKCHAIN (Smart Contract Solidity)     │ 
+│  ┌──────────────────┐  ┌────────────────┐  ┌─────────────────┐ │ 
+│  │  House Wallet    │  │  Crash Engine  │  │ Player Accounts │ │ 
+│  │  totalHouseCap   │  │  Multiplicateur│  │ miningBalance   │ │ 
+│  │  1000 000 FBU init│  │  55/45 edge    │  │ crediter/retrait│ │ 
+│  └──────────────────┘  └────────────────┘  └─────────────────┘ │ 
+└─────────────────────────┬───────────────────────────────────────┘ 
+                          │ Event Logs (Node.js listener) 
+                          ▼ 
+┌─────────────────────────────────────────────────────────────────┐ 
+│              COUCHE 3 — POSTGRESQL (Logs & Historique)           │ 
+│  sessions_log │ transactions │ house_stats │ users               │ 
+└─────────────────────────────────────────────────────────────────┘ 
+                          │ 
+        ┌─────────────────┴──────────────────┐ 
+        ▼                                     ▼ 
+  Lumicash / Ecocash                   Node.js listener 
+  (Paiement réel FBU)                  (Web3 events → PostgreSQL) 
+
+2.2 Détail de chaque couche 
+
+Couche 1 — Flutter 
+
+Flutter est le framework choisi pour le frontend car il permet de générer une seule base de code pour Android, iOS, Web et 
+Desktop. La communication avec la blockchain se fait via le package web3dart (Dart). 
+
+Module 
+
+Fonctionnalités 
+
+Technologie 
+
+Page 2 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+Crash UI 
+
+Wallet 
+
+Historique 
+
+Courbe animée, multiplicateur live, bouton 
+Cashout 
+
+Flutter Canvas / Rive 
+
+Solde FBU, historique transactions, 
+dépôt/retrait 
+
+web3dart + Firestore 
+
+Mes sessions, mes gains, statistiques 
+personnelles 
+
+PostgreSQL via API REST 
+
+Admin Panel 
+
+Capital maison, valider dépôts, voir les logs 
+
+Flutter Web + Node.js 
+
+Auth 
+
+Inscription, KYC léger, numéro de 
+téléphone 
+
+Firebase Auth 
+
+Couche 2 — Smart Contract Solidity 
+
+Le Smart Contract est le cœur financier du système. Il tourne sur une blockchain EVM compatible (Polygon ou BSC 
+recommandés pour les faibles frais de transaction). Il gère trois fonctions critiques : 
+
+•  Dépôt : crediterCompteMinage(address joueur, uint256 montant) 
+• 
+•  Retrait : demandeDeRetraitFBU(uint256 montant) 
+
+Jeu : executerSessionCrash(address joueur, bool aGagne, uint256 mise, uint256 multiplicateur) 
+
+Couche 3 — PostgreSQL 
+
+PostgreSQL stocke l'historique complet de toutes les sessions. Un listener Node.js écoute les événements blockchain en temps 
+réel et écrit dans la base de données. 
+
+Table 
+
+Colonnes principales 
+
+Usage 
+
+sessions_log 
+
+transactions 
+
+house_stats 
+
+id, joueur_addr, mise_fbu, multiplicateur, gagne, 
+timestamp 
+
+Historique de chaque partie 
+
+id, joueur_addr, type, montant_fbu, statut, 
+timestamp 
+
+Dépôts et retraits 
+
+date, capital_debut, capital_fin, benefice_net, 
+nb_sessions 
+
+Tableau de bord admin 
+
+users 
+
+id, phone, wallet_addr, kyc_status, created_at 
+
+Profils joueurs 
+
+3. Le Crash Game — Fonctionnement Détaillé 
+
+Page 3 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+3.1 Principe du jeu 
+
+Le Crash Game est le jeu phare de la plateforme. À chaque round, un multiplicateur commence à 1.00× et monte de façon 
+exponentielle. Le joueur doit encaisser (Cashout) avant que le multiplicateur ne "crashe" et tombe à 0. S'il encaisse à temps, il 
+multiplie sa mise. S'il attend trop, il perd tout. 
+
+  DÉROULEMENT D'UNE SESSION CRASH 
+
+  ┌──────────────────────────────────────────────────────────────┐ 
+  │  Phase 1 — MISE                                               │ 
+  │  Le joueur choisit son montant (ex: 1 000 FBU)               │ 
+  │  Il peut aussi configurer un Auto-Cashout (ex: 2.00×)        │ 
+  └────────────────────┬─────────────────────────────────────────┘ 
+                       │ 
+                       ▼ 
+  ┌──────────────────────────────────────────────────────────────┐ 
+  │  Phase 2 — VOL (multiplicateur monte en temps réel)          │ 
+  │                                                               │ 
+  │   1.00×  →  1.50×  →  2.00×  →  3.47×  →  [CRASH à 3.47×] │ 
+  │   ████████████████████████████████████▓▒░                    │ 
+  │                                         ↑                    │ 
+  │                                    CRASH ICI                 │ 
+  └────────────────────┬─────────────────────────────────────────┘ 
+                       │ 
+           ┌───────────┴───────────┐ 
+           ▼                       ▼ 
+  ┌────────────────┐     ┌─────────────────────┐ 
+  │ CASHOUT avant  │     │ PAS de cashout       │ 
+  │ le crash       │     │ avant le crash       │ 
+  │                │     │                      │ 
+  │ Mise × multi   │     │ Mise perdue          │ 
+  │ 1000 × 2.00×   │     │ → capital maison +   │ 
+  │ = +2 000 FBU   │     │   1 000 FBU          │ 
+  └────────────────┘     └─────────────────────┘ 
+
+3.2 L'algorithme de crash — Provably Fair 
+
+Le point de crash est déterminé par un algorithme cryptographique avant le début du round. Ni le joueur ni l'opérateur ne peuvent 
+le modifier après la mise. Cela garantit la transparence et la confiance des joueurs. 
+
+  ALGORITHME PROVABLY FAIR (Solidity) 
+
+  1. Avant chaque round, le serveur génère un seed secret (hash SHA-256) 
+  2. Le hash est publié ON-CHAIN avant le début du round 
+  3. À la fin du round, le seed est révélé — les joueurs peuvent vérifier 
+
+  Formule du multiplicateur de crash : 
+
+  crashPoint = 100 / (1 - H)    où H = hash_value mod 100 / 100 
+
+  Mais avec house edge de 55% : 
+  - 55% des rounds : crashPoint généré entre 1.00× et 1.50× (crash rapide) 
+  - 45% des rounds : crashPoint > 1.50× (opportunité de gain) 
+
+  Exemples de distributions : 
+  ├── 1.00× – 1.20×  :  30% des rounds  (perte totale probable) 
+  ├── 1.20× – 2.00×  :  25% des rounds 
+  ├── 2.00× – 5.00×  :  25% des rounds 
+  ├── 5.00× – 20.00× :  15% des rounds 
+  └── 20.00×+         :   5% des rounds  (jackpots rares) 
+
+Page 4 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+3.3 Règles de mise — Protection du capital 
+
+Avec un capital de départ limité, des règles strictes de mise sont indispensables pour éviter la ruine. Ces règles sont encodées 
+directement dans le Smart Contract et ne peuvent pas être contournées. 
+
+Règle 
+
+Valeur recommandée 
+
+Justification 
+
+Mise minimale 
+
+100 FBU 
+
+Accessibilité maximale 
+
+Mise maximale par session 
+
+1% du capital maison 
+
+Évite ruine sur 1 session 
+
+Mise max si capital < 200 000 FBU 
+
+500 FBU 
+
+Protection critique 
+
+Cashout automatique max 
+
+100× 
+
+Limite exposition maison 
+
+Nombre max de sessions simultanées 
+
+50 joueurs 
+
+Contrôle du risque global 
+
+Délai minimum entre 2 rounds 
+
+5 secondes 
+
+Prévention abus 
+
+4. Modèle Mathématique et Financier 
+
+4.1 L'espérance de gain — Démonstration 
+
+L'espérance de gain de la maison par session est calculée comme suit, avec une probabilité de perte joueur de 55% et un 
+multiplicateur moyen de gain de 2.00× : 
+
+  CALCUL DE L'ESPÉRANCE DE GAIN PAR SESSION 
+
+  Soit M = mise du joueur 
+  Soit p = 0.55  (probabilité que le joueur perde) 
+  Soit q = 0.45  (probabilité que le joueur gagne) 
+  Soit x = 2.00  (multiplicateur moyen de gain) 
+
+  Gain maison si joueur perd   = +M          (probabilité 0.55) 
+  Perte maison si joueur gagne = -(x-1) × M  (probabilité 0.45) 
+                               = -1.00 × M 
+
+  Espérance = p × M - q × (x-1) × M 
+            = 0.55 × M - 0.45 × 1.00 × M 
+            = 0.55M - 0.45M 
+            = 0.10 × M 
+
+  → Pour chaque 1 000 FBU misés, la maison gagne EN MOYENNE 100 FBU 
+  → Marge nette : 10% 
+
+4.2 Projections de revenus 
+
+Les projections suivantes sont basées sur des hypothèses conservatrices de démarrage. Elles augmentent proportionnellement au 
+nombre de joueurs actifs. 
+
+Page 5 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+Scénario 
+
+Paramètres 
+
+Bénéfice mensuel estimé 
+
+Démarrage (petit capital) 
+
+20 joueurs, 3 sessions/jour, mise moy. 500 FBU 
+
+~ 18 000 FBU / mois 
+
+Croissance (3 mois) 
+
+100 joueurs, 5 sessions/jour, mise moy. 1 000 FBU 
+
+~ 150 000 FBU / mois 
+
+Maturité (6 mois) 
+
+300 joueurs, 8 sessions/jour, mise moy. 2 000 FBU 
+
+~ 1 440 000 FBU / mois 
+
+Capital de départ 
+nécessaire 
+
+Minimum viable pour couvrir 100 sessions 
+
+200 000 FBU minimum 
+
+Note importante sur le capital de départ 
+
+Avec un capital initial de 200 000 FBU, la mise maximale recommandée est de 2 000 FBU (1%). 
+
+Toutes les pertes accumulées des joueurs s'ajoutent automatiquement au capital de la maison. 
+
+Le capital croît donc naturellement avec le volume de jeu, sans injection supplémentaire. 
+
+Le partenaire qui apporte le capital initial récupère sa mise + intérêts sur les bénéfices. 
+
+5. Smart Contract Solidity — Code de Référence 
+
+5.1 Structure du contrat principal 
+
+Le contrat CrashGameFBU.sol gère l'intégralité de la logique financière. Il est déployé sur une blockchain EVM (Polygon 
+Mumbai pour les tests, Polygon Mainnet ou BSC pour la production). 
+
+// SPDX-License-Identifier: MIT 
+// pragma solidity ^0.8.20; 
+
+contract CrashGameFBU { 
+    address public owner; 
+    uint256 public totalHouseCapital;   // Capital total de la maison 
+    uint256 public currentRoundId;       // ID du round actif 
+
+    // Solde de chaque joueur (en FBU) 
+    mapping(address => uint256) public playerBalance; 
+
+    // Mise active de chaque joueur pour le round en cours 
+    mapping(address => uint256) public activeBet; 
+
+    // Statut du round 
+    enum RoundStatus { WAITING, FLYING, CRASHED } 
+    RoundStatus public roundStatus; 
+
+    // Events (capturés par Node.js → PostgreSQL) 
+    event DepotApprouve(address indexed joueur, uint256 montant); 
+    event MisePlacee(address indexed joueur, uint256 mise, uint256 roundId); 
+    event CashoutExecute(address indexed joueur, uint256 gain, uint256 multiplicateur); 
+    event JoueurPerd(address indexed joueur, uint256 mise); 
+    event CrashSurvenu(uint256 crashPoint, uint256 roundId); 
+    event RetraitDemande(address indexed joueur, uint256 montant); 
+
+    // --- FONCTIONS PRINCIPALES --- 
+
+    // 1. Créditer un joueur (appelé par owner après paiement Lumicash) 
+
+Page 6 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+    function crediterJoueur(address _j, uint256 _montant) external onlyOwner { ... } 
+
+    // 2. Le joueur place sa mise pour le round actif 
+    function placerMise(uint256 _mise) external { ... } 
+
+    // 3. Le joueur encaisse avant le crash 
+    function cashout(uint256 _multiplicateur_x100) external { ... } 
+
+    // 4. Déclarer le crash (appelé par owner avec le crashPoint) 
+    function declarerCrash(uint256 _crashPoint_x100) external onlyOwner { ... } 
+
+    // 5. Retrait du joueur 
+    function demanderRetrait(uint256 _montant) external { ... } 
+} 
+
+5.2 Règle des 55/45 dans le contrat 
+
+Le taux de crash est configuré dans la fonction de génération du multiplicateur. La house edge de 55% est obtenue en biaisant la 
+distribution des crashPoints : 
+
+  DISTRIBUTION DES CRASHPOINTS (house edge 55%) 
+
+  function genererCrashPoint(bytes32 _seed) internal pure returns (uint256) { 
+      uint256 h = uint256(_seed) % 10000;  // 0 à 9999 
+
+      // 55% de chance → crash entre 100 (1.00×) et 150 (1.50×) 
+      if (h < 5500) { 
+          return 100 + (h * 50 / 5500);    // 1.00× à 1.50× 
+      } 
+      // 45% restants → distribution exponentielle (grands multiplicateurs possibles) 
+      uint256 remainder = h - 5500; 
+      return 150 + (remainder * remainder / 100);  // 1.50× → ∞ 
+  } 
+
+  Résultat : 
+  - Un joueur qui mise sans Auto-Cashout a 55% de chances de tout perdre 
+  - Un joueur avec Auto-Cashout à 1.40× gagne dans ~38% des rounds 
+  - La maison garde toujours son avantage de 10% sur le volume total 
+
+6. Application Flutter — Écrans et Flux 
+
+6.1 Structure de l'application 
+
+  STRUCTURE FLUTTER (lib/) 
+
+  lib/ 
+  ├── main.dart                    # Point d'entrée 
+  ├── app/                         # Configuration routes et thème 
+  ├── features/ 
+  │   ├── auth/                    # Authentification (Firebase Auth) 
+  │   │   ├── login_screen.dart 
+  │   │   └── register_screen.dart 
+  │   ├── crash_game/              # Le jeu principal 
+  │   │   ├── crash_screen.dart    # UI principale 
+  │   │   ├── crash_chart.dart     # Courbe animée (CustomPainter) 
+  │   │   ├── bet_panel.dart       # Panneau de mise 
+  │   │   └── crash_provider.dart  # State management (Riverpod) 
+  │   ├── wallet/                  # Portefeuille FBU 
+
+Page 7 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+  │   │   ├── wallet_screen.dart 
+  │   │   └── deposit_screen.dart 
+  │   ├── history/                 # Historique des sessions 
+  │   └── admin/                   # Panel administrateur 
+  ├── services/ 
+  │   ├── blockchain_service.dart  # Communication Smart Contract 
+  │   ├── postgres_service.dart    # API REST → PostgreSQL 
+  │   └── payment_service.dart     # Lumicash / Ecocash 
+  └── models/ 
+      ├── session.dart 
+      ├── player.dart 
+      └── round.dart 
+
+6.2 L'écran principal — Crash Screen 
+
+L'écran de jeu est l'élément central de l'application. Il doit être fluide, responsive et lisible sur tous les formats d'écran. 
+
+Zone de l'écran 
+
+Contenu 
+
+Comportement 
+
+Zone graphique (60%) 
+
+Courbe du multiplicateur, fond sombre 
+
+Animation temps réel via WebSocket 
+
+Multiplicateur central 
+
+Valeur live en grand (ex: 2.47×) 
+
+Clignote rouge au crash 
+
+Panneau de mise 
+
+Champ montant, bouton Miser, Auto-
+Cashout 
+
+Bloqué pendant le vol 
+
+Bouton Cashout 
+
+Grand bouton vert avec gain potentiel 
+
+Actif seulement pendant le vol 
+
+Historique des rounds 
+
+Liste des derniers crashPoints 
+
+Couleurs : vert > 2×, rouge < 2× 
+
+Compteur joueurs actifs 
+
+Nombre de joueurs dans le round 
+
+Mis à jour en temps réel 
+
+7. Flux de Paiement — Lumicash / Ecocash 
+
+7.1 Flux de dépôt 
+
+  FLUX DE DÉPÔT (Joueur → Application) 
+
+  Joueur                App Flutter            Owner (Toi)          Blockchain 
+    │                       │                       │                    │ 
+    │  1. Demande dépôt    │                       │                    │ 
+    │  (ex: 5 000 FBU)     │                       │                    │ 
+    │──────────────────────►                       │                    │ 
+    │                       │  2. Génère référence │                    │ 
+    │                       │  unique (REF-12345)  │                    │ 
+    │◄──────────────────────│                       │                    │ 
+    │  3. Paye via          │                       │                    │ 
+    │  Lumicash             │                       │                    │ 
+    │  (REF-12345)          │                       │                    │ 
+    │                       │  4. Notif paiement   │                    │ 
+    │                       │──────────────────────►                    │ 
+    │                       │                       │ 5. Valide dépôt   │ 
+    │                       │                       │ crediterJoueur()  │ 
+    │                       │                       │───────────────────► 
+    │                       │  6. Solde mis à jour  │                    │ 
+    │◄──────────────────────│                       │                    │ 
+
+Page 8 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+7.2 Flux de retrait 
+
+  FLUX DE RETRAIT (Application → Joueur) 
+
+  Joueur                App Flutter            Owner (Toi)          Blockchain 
+    │  1. Demande retrait  │                       │                    │ 
+    │  (ex: 10 000 FBU)    │                       │                    │ 
+    │──────────────────────►                       │                    │ 
+    │                       │  2. Vérification     │                    │ 
+    │                       │  solde on-chain      │                    │ 
+    │                       │  demanderRetrait()   │                    │ 
+    │                       │──────────────────────────────────────────► 
+    │                       │                       │ 3. Event capturé  │ 
+    │                       │                       │◄──────────────────│ 
+    │                       │  4. Notif retrait    │                    │ 
+    │                       │  en attente          │                    │ 
+    │◄──────────────────────│                       │                    │ 
+    │                       │                       │ 5. Virement manuel│ 
+    │                       │                       │ Lumicash → Joueur │ 
+    │                       │  6. Confirmation     │                    │ 
+    │◄──────────────────────│                       │                    │ 
+
+8. Roadmap de Développement 
+
+Phase 
+
+Livrable 
+
+Durée estimée 
+
+Phase 1 — Smart 
+Contract 
+
+CrashGameFBU.sol déployé sur testnet, tests unitaires 
+complets 
+
+3 semaines 
+
+Phase 2 — Backend 
+
+Node.js listener, schema PostgreSQL, API REST 
+
+2 semaines 
+
+Phase 3 — Flutter MVP 
+
+Crash screen fonctionnel, wallet, auth 
+
+4 semaines 
+
+Phase 4 — Paiements 
+
+Intégration Lumicash/Ecocash, flux dépôt/retrait 
+
+2 semaines 
+
+Phase 5 — Admin Panel 
+
+Dashboard capital, gestion joueurs, stats 
+
+Phase 6 — Tests & 
+Deploy 
+
+Tests utilisateurs, audit sécurité, mainnet 
+
+2 semaines 
+
+3 semaines 
+
+TOTAL 
+
+Application complète en production 
+
+4 mois 
+
+9. Proposition au Partenaire 
+
+9.1 Ce que le développeur apporte 
+
+• 
+
+Le code complet — Smart Contract Solidity, backend Node.js, app Flutter (mobile + web) 
+
+Page 9 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+• 
+• 
+• 
+• 
+
+L'architecture technique — déployée et fonctionnelle sur mainnet 
+La maintenance et les mises à jour — pendant toute la durée du partenariat 
+L'algorithme Provably Fair — transparent et vérifiable par les joueurs 
+Le panel d'administration — tableau de bord temps réel du capital et des bénéfices 
+
+9.2 Ce que le partenaire apporte 
+
+• 
+• 
+• 
+• 
+
+Le capital de départ — minimum 200 000 FBU (recommandé : 400 000 FBU) 
+L'accès aux moyens de paiement — compte Lumicash/Ecocash opérationnel 
+La validation des dépôts/retraits — via le panel admin (action manuelle simple) 
+Le réseau de joueurs — promotion locale, bouche-à-oreille 
+
+9.3 Partage des bénéfices (proposition) 
+
+Proposition de partage — à négocier 
+
+  Option A : 60% développeur / 40% partenaire jusqu'au remboursement du capital 
+
+             Puis 50% / 50% sur les bénéfices nets mensuels 
+
+  Option B : Partenaire récupère capital + 20% de rendement en 3 mois 
+
+             Développeur garde 100% des bénéfices au-delà 
+
+  Option C : Partenaire = actionnaire à 40% — investissement permanent 
+
+             Dividendes mensuels proportionnels aux bénéfices 
+
+9.4 Garanties et sécurité 
+
+• 
+• 
+• 
+• 
+
+Smart Contract audité — le code est public et vérifiable sur blockchain 
+Capital visible on-chain — le partenaire peut vérifier son capital en temps réel 
+Retraits contrôlés — la mise maximale encode dans le contrat protège le capital 
+Logs PostgreSQL — chaque transaction est enregistrée et consultable 
+
+10. Analyse des Risques 
+
+Risque 
+
+Probabilité 
+
+Mitigation 
+
+Série de gains joueurs 
+(variance) 
+
+Moyen 
+
+Mise max = 1% capital, limite sessions simultanées 
+
+Capital insuffisant au départ 
+
+Élevé si < 200 000 
+FBU 
+
+Commencer avec mises très basses (100-500 FBU max) 
+
+Bug dans le Smart Contract 
+
+Faible 
+
+Tests unitaires complets, déploiement testnet d'abord 
+
+Page 10 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+CRASH GAME FBU — Cahier des Charges Technique 
+
+CONFIDENTIEL — v1.0 
+
+Fraude joueur (double dépôt) 
+
+Moyen 
+
+Validation manuelle owner + log PostgreSQL 
+
+Réglementation locale 
+
+À évaluer 
+
+Consulter un juriste local sur les jeux d'argent au Burundi 
+
+Compétition (autres apps) 
+
+Faible à court terme 
+
+Premier mover au Burundi sur ce modèle Web3 
+
+Conclusion — Appel au partenariat 
+
+Crash Game FBU est un projet technique solide, fondé sur un modèle économique éprouvé 
+
+à l'échelle mondiale (Aviator, Spribe, 1XBET). L'algorithme garantit mathématiquement 
+
+un bénéfice positif pour la maison sur le long terme. 
+
+Le développeur a les compétences techniques pour construire l'intégralité du système. 
+
+Il recherche un partenaire de confiance pour apporter le capital de départ et opérer 
+
+les paiements locaux (Lumicash/Ecocash). 
+
+Les deux parties bénéficient d'une croissance rapide et d'une transparence totale 
+
+grâce à la blockchain et aux tableaux de bord en temps réel. 
+
+Page 11 / 11   |   Crash Game FBU — Document confidentiel 
+
+ 
+ 
+ 
+ 
+ 
+
