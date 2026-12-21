@@ -309,11 +309,12 @@ class GameEngineService {
       return;
     }
 
-    const res = await query(`SELECT seed FROM round_seeds WHERE seed_hash = $1`, [seedHash]);
-    const seed: string | undefined = res.rows[0]?.seed;
-    if (!seed) {
-      throw new Error(`Seed introuvable pour le round #${roundId} : appelez annulerRound().`);
-    }
+    const res: any = await query(`SELECT seed FROM round_seeds WHERE seed_hash = $1`, [seedHash]);
+    const rows = Array.isArray(res) ? res : res.rows;
+    const seed: string | undefined = rows[0]?.seed;
+if (!seed) {
+  throw new Error(`Seed introuvable pour le round #${roundId} : appelez annulerRound().`);
+}
 
     this.currentRoundId = roundId;
     this.currentSeed = seed;

@@ -1,8 +1,8 @@
 {
   "network": "amoy",
   "chainId": 80002,
-  "contractAddress": "0xDAd71881A7EF10d7Ce5b12a91E34d839253403B5",
+  "contractAddress": "0x2F6bC0a3b6bdd0A65B83D80a40e103a3de030571",
   "deployer": "0x185f4CA9eb1008F42bAC3C18ac77F3a057b4be34",
   "capitalInitialInterne": "40000000",
-  "deployedAt": "2026-12-19T20:35:56.559Z"
+  "deployedAt": "2026-12-21T15:23:20.513Z"
 }

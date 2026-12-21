@@ -21,7 +21,7 @@ class AppConstants {
   );
   static const String CONTRACT_ADDRESS = String.fromEnvironment(
     'CONTRACT_ADDRESS',
-    defaultValue: '0xDAd71881A7EF10d7Ce5b12a91E34d839253403B5',
+    defaultValue: '0x2F6bC0a3b6bdd0A65B83D80a40e103a3de030571',
   );
   static const int CHAIN_ID = int.fromEnvironment('CHAIN_ID', defaultValue: 80002);
 
