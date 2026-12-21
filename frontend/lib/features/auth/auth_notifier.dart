@@ -5,6 +5,7 @@
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart'; // AJOUT : connexion Google
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web3dart/crypto.dart';
 
@@ -26,6 +27,19 @@ final estConnecteProvider = Provider<bool>((ref) {
 class AuthNotifier extends StateNotifier<AuthState> {
   final Ref _ref;
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
+
+  // AJOUT : initialisation unique exigée par google_sign_in 7.x
+  Future<void>? _initGoogle;
+
+  Future<void> _initialiserGoogle() async {
+    try {
+      // Sur Android, le serverClientId est lu depuis google-services.json
+      await (_initGoogle ??= GoogleSignIn.instance.initialize());
+    } catch (_) {
+      _initGoogle = null; // permet de réessayer
+      rethrow;
+    }
+  }
 
   AuthNotifier(this._ref) : super(const AuthState()) {
     _verifierSessionExistante();
@@ -53,6 +67,40 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  // AJOUT : connexion avec un compte Google (remplace le SMS dans l'interface)
+  Future<void> connecterAvecGoogle() async {
+    state = state.copyWith(chargement: true, clearErreur: true);
+
+    try {
+      await _initialiserGoogle();
+      final compte = await GoogleSignIn.instance.authenticate();
+      final credential = GoogleAuthProvider.credential(
+        idToken: compte.authentication.idToken,
+      );
+      await _authentifierAvecCredential(credential);
+    } on GoogleSignInException catch (e) {
+      final annule = e.code == GoogleSignInExceptionCode.canceled;
+      state = state.copyWith(
+        chargement: false,
+        // Android signale aussi "canceled" si le SHA-1 est mal configuré
+        messageErreur: annule
+            ? 'Connexion Google annulée.'
+            : 'Échec de la connexion Google : ${e.description ?? e.code.name}',
+      );
+    } on FirebaseAuthException catch (e) {
+      state = state.copyWith(
+        chargement: false,
+        messageErreur: 'Échec de la connexion : ${e.message}',
+      );
+    } catch (e) {
+      state = state.copyWith(
+        chargement: false,
+        messageErreur: 'Erreur inattendue : $e',
+      );
+    }
+  }
+
+  // Conservé : authentification SMS, non appelée par l'écran de connexion
   Future<void> envoyerSms(String phoneNumber) async {
     state = state.copyWith(chargement: true, clearErreur: true);
 
@@ -133,7 +181,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> _authentifierAvecCredential(PhoneAuthCredential credential) async {
+  Future<void> _authentifierAvecCredential(AuthCredential credential) async { // MODIF : tout type de credential
     final userCredential = await _firebaseAuth.signInWithCredential(credential);
     final user = userCredential.user!;
     final walletAddress = _deriveWalletFromUid(user.uid);
@@ -207,6 +255,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> deconnecter() async {
     await _firebaseAuth.signOut();
+    // AJOUT : permet de choisir un autre compte Google à la prochaine connexion
+    try {
+      await _initialiserGoogle();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Non bloquant : la session Firebase est déjà fermée
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('wallet_address');
     await prefs.remove('kyc_done');

@@ -18,7 +18,7 @@ class CrashGameApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title:                  'SkyFBU',
+      title:                  'SkyRush',
       theme:                  appTheme,
       routerConfig:           router,
       debugShowCheckedModeBanner: false,

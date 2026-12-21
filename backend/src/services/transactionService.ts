@@ -31,6 +31,32 @@ export interface TransactionRow {
   validated_at: Date | null;
 }
 
+// AJOUT : réservation atomique. Une seule requête peut obtenir la transaction.
+// La colonne validated_by sert de verrou : aucune migration SQL nécessaire.
+async function reserverTransaction(id: number): Promise<TransactionRow | null> {
+  const rows = await query<TransactionRow>(
+    `UPDATE transactions SET validated_by = 'en_cours'
+     WHERE id = $1 AND statut = 'en_attente' AND validated_by IS NULL
+     RETURNING *`,
+    [id]
+  );
+  return rows[0] ?? null;
+}
+
+// AJOUT : on libère le verrou seulement si l'échec prouve que rien n'a été exécuté.
+// Sinon (timeout, coupure réseau) la transaction reste bloquée pour vérification manuelle.
+async function gererEchecOnChain(id: number, erreur: unknown): Promise<void> {
+  const code = (erreur as { code?: string })?.code;
+  if (code === 'CALL_EXCEPTION' || code === 'INSUFFICIENT_FUNDS') {
+    await query(
+      `UPDATE transactions SET validated_by = NULL WHERE id = $1 AND statut = 'en_attente'`,
+      [id]
+    );
+  } else {
+    logger.error(`Transaction #${id} : résultat on-chain incertain, à vérifier manuellement.`, erreur);
+  }
+}
+
 export const transactionService = {
   /**
    * Récupère l'historique paginé des transactions d'un joueur.
@@ -191,17 +217,24 @@ export const transactionService = {
       );
       if (pending.length === 0) return null;
 
-      const txRow = pending[0];
+      // MODIF : réservation avant le crédit on-chain
+      const txRow = await reserverTransaction(pending[0].id);
+      if (!txRow) return null;
       let onChainHash: string | null = externalHash ?? null;
 
       if (env.ADMIN_PRIVATE_KEY) {
         const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-        const tx = await contract.crediterJoueur(
-          txRow.wallet_address,
-          BigInt(txRow.montant_interne)
-        );
-        const receipt = await tx.wait();
-        onChainHash = receipt?.hash ?? tx.hash;
+        try { // AJOUT
+          const tx = await contract.crediterJoueur(
+            txRow.wallet_address,
+            BigInt(txRow.montant_interne)
+          );
+          const receipt = await tx.wait();
+          onChainHash = receipt?.hash ?? tx.hash;
+        } catch (e) {
+          await gererEchecOnChain(txRow.id, e);
+          throw e;
+        }
       }
 
       const updated = await query<TransactionRow>(
@@ -222,7 +255,7 @@ export const transactionService = {
     await query(
       `UPDATE transactions
        SET statut = 'rejete', note_operateur = 'Échec au niveau opérateur Mobile Money'
-       WHERE reference_paiement = $1 AND statut = 'en_attente'`,
+       WHERE reference_paiement = $1 AND statut = 'en_attente' AND validated_by IS NULL`, // MODIF
       [reference]
     );
     return null;
@@ -245,25 +278,35 @@ export const transactionService = {
       throw new Error(`Transaction déjà traitée (statut: ${txRow.statut})`);
     }
 
+    // AJOUT : réservation avant tout appel on-chain (anti double paiement)
+    if (!(await reserverTransaction(txId))) {
+      throw new Error('Transaction déjà en cours de traitement (à vérifier si le blocage persiste)');
+    }
+
     let onChainHash: string | null = txRow.tx_hash;
 
-    if (env.ADMIN_PRIVATE_KEY) {
-      const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      if (txRow.type === 'depot') {
-        const tx = await contract.crediterJoueur(
-          txRow.wallet_address,
-          BigInt(txRow.montant_interne)
-        );
-        const receipt = await tx.wait();
-        onChainHash = receipt?.hash ?? tx.hash;
-      } else {
-        const tx = await contract.validerRetrait(
-          txRow.wallet_address,
-          BigInt(txRow.montant_interne)
-        );
-        const receipt = await tx.wait();
-        onChainHash = receipt?.hash ?? tx.hash;
+    try { // AJOUT
+      if (env.ADMIN_PRIVATE_KEY) {
+        const contract = getOperatorContractInstance(CrashGameFBU_ABI);
+        if (txRow.type === 'depot') {
+          const tx = await contract.crediterJoueur(
+            txRow.wallet_address,
+            BigInt(txRow.montant_interne)
+          );
+          const receipt = await tx.wait();
+          onChainHash = receipt?.hash ?? tx.hash;
+        } else {
+          const tx = await contract.validerRetrait(
+            txRow.wallet_address,
+            BigInt(txRow.montant_interne)
+          );
+          const receipt = await tx.wait();
+          onChainHash = receipt?.hash ?? tx.hash;
+        }
       }
+    } catch (e) {
+      await gererEchecOnChain(txId, e);
+      throw e;
     }
 
     const updated = await query<TransactionRow>(
@@ -304,10 +347,20 @@ export const transactionService = {
       throw new Error(`Transaction déjà traitée (statut: ${txRow.statut})`);
     }
 
-    if (txRow.type === 'retrait' && env.ADMIN_PRIVATE_KEY) {
-      const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      const tx = await contract.rejeterRetrait(txRow.wallet_address);
-      await tx.wait();
+    // AJOUT : réservation avant tout appel on-chain (anti double paiement)
+    if (!(await reserverTransaction(txId))) {
+      throw new Error('Transaction déjà en cours de traitement (à vérifier si le blocage persiste)');
+    }
+
+    try { // AJOUT
+      if (txRow.type === 'retrait' && env.ADMIN_PRIVATE_KEY) {
+        const contract = getOperatorContractInstance(CrashGameFBU_ABI);
+        const tx = await contract.rejeterRetrait(txRow.wallet_address);
+        await tx.wait();
+      }
+    } catch (e) {
+      await gererEchecOnChain(txId, e);
+      throw e;
     }
 
     const updated = await query<TransactionRow>(

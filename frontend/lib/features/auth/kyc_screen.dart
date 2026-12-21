@@ -94,9 +94,6 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Ces informations permettent de créditer votre compte '
-                          'et d\'effectuer vos retraits via Lumicash (Lumitel) '
-                          'ou Ecocash (Econet).',
                           style: TextStyle(
                             color:    AppConstants.COULEUR_TEXTE.withOpacity(0.85),
                             fontSize: 13,

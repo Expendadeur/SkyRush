@@ -13,6 +13,23 @@ class ApiService {
 
   ApiService(this._dio, this._logger);
 
+  // AJOUT : accepte {error: {message}}, {error: "..."} ou {message: "..."}
+  String? _extraireMessage(dynamic data) {
+    if (data is! Map) return null;
+    final erreur = data['error'];
+    if (erreur is Map) return erreur['message']?.toString();
+    return (erreur ?? data['message'])?.toString();
+  }
+
+  // AJOUT : message lisible avec code HTTP et URL appelée
+  String _messageErreur(DioException e) {
+    final reponse = e.response;
+    if (reponse == null) return e.message ?? 'Erreur réseau';
+    final detail = _extraireMessage(reponse.data) ?? 'réponse non reconnue';
+    _logger.e('Corps de la réponse : ${reponse.data}');
+    return 'HTTP ${reponse.statusCode} ${reponse.realUri.path} : $detail';
+  }
+
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, String>? queryParams,
@@ -25,17 +42,21 @@ class ApiService {
         options: headers != null ? Options(headers: headers) : null,
       );
       if (response.statusCode == 200 && response.data != null) {
+        // MODIF : vérifie que la réponse est bien un objet JSON
+        if (response.data is! Map) {
+          throw Exception(
+              'Réponse non JSON (${response.statusCode}) de ${response.realUri}');
+        }
         if (response.data['success'] == true) {
           return response.data as Map<String, dynamic>;
         }
-        final errMsg = response.data['error']?['message'] ?? 'Erreur API';
+        final errMsg = _extraireMessage(response.data) ?? 'Erreur API'; // MODIF
         _logger.w('ApiService GET erreur logique: $errMsg');
         throw Exception(errMsg);
       }
       throw Exception('Réponse inattendue : ${response.statusCode}');
     } on DioException catch (e) {
-      final msg =
-          e.response?.data?['error']?['message'] ?? e.message ?? 'Erreur réseau';
+      final msg = _messageErreur(e); // MODIF : lecture sûre de l'erreur
       _logger.e('ApiService GET DioException: $msg');
       throw Exception(msg);
     } catch (e) {
@@ -57,17 +78,21 @@ class ApiService {
       );
       if ((response.statusCode == 200 || response.statusCode == 201) &&
           response.data != null) {
+        // MODIF : vérifie que la réponse est bien un objet JSON
+        if (response.data is! Map) {
+          throw Exception(
+              'Réponse non JSON (${response.statusCode}) de ${response.realUri}');
+        }
         if (response.data['success'] == true) {
           return response.data as Map<String, dynamic>;
         }
-        final errMsg = response.data['error']?['message'] ?? 'Erreur API';
+        final errMsg = _extraireMessage(response.data) ?? 'Erreur API'; // MODIF
         _logger.w('ApiService POST erreur logique: $errMsg');
         throw Exception(errMsg);
       }
       throw Exception('Réponse inattendue : ${response.statusCode}');
     } on DioException catch (e) {
-      final msg =
-          e.response?.data?['error']?['message'] ?? e.message ?? 'Erreur réseau';
+      final msg = _messageErreur(e); // MODIF : lecture sûre de l'erreur
       _logger.e('ApiService POST DioException: $msg');
       throw Exception(msg);
     } catch (e) {

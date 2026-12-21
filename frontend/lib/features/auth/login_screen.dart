@@ -4,7 +4,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -21,8 +20,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen>
     with SingleTickerProviderStateMixin {
-  final _formKey = GlobalKey<FormState>();
-  final _phoneCtrl = TextEditingController(text: '+257 ');
   late AnimationController _animCtrl;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
@@ -45,7 +42,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void dispose() {
     _animCtrl.dispose();
-    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -54,8 +50,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final authState = ref.watch(authProvider);
 
     ref.listen<AuthState>(authProvider, (previous, next) {
-      if (next.step == AuthStep.attenteOtp) {
-        context.go('/auth/otp');
+      // MODIF : après Google, on va directement au KYC ou à l'accueil
+      if (next.step == AuthStep.kycRequis) {
+        context.go('/auth/kyc');
+      } else if (next.step == AuthStep.connecte) {
+        context.go('/');
       }
       if (next.messageErreur != null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -93,9 +92,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minHeight: constraints.maxHeight),
                       child: IntrinsicHeight(
-                        child: Form(
-                          key: _formKey,
-                          child: Column(
+                        child: Column( // MODIF : plus de formulaire
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               const SizedBox(height: 48),
@@ -109,7 +106,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                               const SizedBox(height: 16),
                               const Text(
-                                'SKYFBU',
+                                'SKYRush',
                                 style: TextStyle(
                                   color: AppConstants.COULEUR_GAIN,
                                   fontSize: 28,
@@ -141,7 +138,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  'Entrez votre numéro de téléphone Burundais.\nVous recevrez un code SMS de vérification.',
+                                  'Connectez-vous avec votre compte Google pour continuer.', // MODIF
                                   style: TextStyle(
                                     color: AppConstants.COULEUR_TEXTE.withOpacity(0.6),
                                     fontSize: 14,
@@ -150,84 +147,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                 ),
                               ),
                               const SizedBox(height: 28),
-                              TextFormField(
-                                controller: _phoneCtrl,
-                                keyboardType: TextInputType.phone,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                      RegExp(r'[\+\d\s\-]')),
-                                ],
-                                style: const TextStyle(
-                                  color: AppConstants.COULEUR_TEXTE,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 2,
-                                ),
-                                decoration: InputDecoration(
-                                  labelText: 'Numéro de téléphone',
-                                  hintText: '+257 79 123 456',
-                                  labelStyle: TextStyle(
-                                    color: AppConstants.COULEUR_GAIN.withOpacity(0.8),
-                                  ),
-                                  hintStyle: TextStyle(
-                                    color: AppConstants.COULEUR_TEXTE.withOpacity(0.3),
-                                  ),
-                                  prefixIcon: const Icon(
-                                    Icons.phone_android,
-                                    color: AppConstants.COULEUR_GAIN,
-                                  ),
-                                  filled: true,
-                                  fillColor: AppConstants.COULEUR_ACCENT,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: AppConstants.COULEUR_GAIN,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  errorBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: AppConstants.COULEUR_PERTE,
-                                    ),
-                                  ),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 18,
-                                  ),
-                                ),
-                                validator: (value) {
-                                  if (value == null || value.trim().length < 8) {
-                                    return 'Entrez un numéro de téléphone valide';
-                                  }
-                                  final clean =
-                                      value.replaceAll(RegExp(r'\s'), '');
-                                  if (!RegExp(r'^\+?257\d{8}$').hasMatch(clean)) {
-                                    return 'Format attendu : +257 79 000 000';
-                                  }
-                                  return null;
-                                },
-                              ),
-                              const SizedBox(height: 28),
+                              // MODIF : bouton Google à la place du numéro + SMS
                               SizedBox(
                                 width: double.infinity,
                                 height: 58,
-                                child: ElevatedButton(
+                                child: ElevatedButton.icon(
                                   onPressed: authState.chargement
                                       ? null
-                                      : () {
-                                          if (_formKey.currentState!.validate()) {
-                                            final numero = _phoneCtrl.text
-                                                .replaceAll(RegExp(r'\s'), '');
-                                            ref
-                                                .read(authProvider.notifier)
-                                                .envoyerSms(numero);
-                                          }
-                                        },
+                                      : () => ref
+                                          .read(authProvider.notifier)
+                                          .connecterAvecGoogle(),
+                                  icon: authState.chargement
+                                      ? const SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.black,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : const Icon(Icons.account_circle),
+                                  label: const Text(
+                                    'CONTINUER AVEC GOOGLE',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppConstants.COULEUR_GAIN,
                                     foregroundColor: Colors.black,
@@ -238,23 +185,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     ),
                                     elevation: 4,
                                   ),
-                                  child: authState.chargement
-                                      ? const SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.black,
-                                            strokeWidth: 2.5,
-                                          ),
-                                        )
-                                      : const Text(
-                                          'RECEVOIR LE CODE SMS',
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 1.5,
-                                          ),
-                                        ),
                                 ),
                               ),
                               const Spacer(),
@@ -273,7 +203,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ),
                             ],
                           ),
-                        ),
                       ),
                     ),
                   );
