@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart'; // AJOUT : debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -30,6 +31,9 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     _loadInitialState();
   }
 
+  // AJOUT : PostgreSQL peut renvoyer les grands entiers sous forme de texte
+  int? _entier(dynamic v) => int.tryParse('${v ?? ''}');
+
   Future<void> _loadInitialState() async {
     try {
       final api = _ref.read(apiServiceProvider);
@@ -38,7 +42,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       final histRes = await api.getRecentRounds(limit: 20);
       final rawHist = histRes['data'] as List<dynamic>? ?? [];
       final crashes = rawHist
-          .map((r) => (r['crash_point_x100'] as num?)?.toInt())
+          .map((r) => _entier(r['crash_point_x100'])) // MODIF
           .whereType<int>()
           .toList();
 
@@ -53,7 +57,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       int roundId = state.roundId;
       String? seedHash = state.seedHash;
       if (curr != null) {
-        roundId = (curr['round_id_chain'] as num?)?.toInt() ?? 0;
+        roundId = _entier(curr['round_id_chain']) ?? 0; // MODIF
         seedHash = curr['seed_hash']?.toString();
         final status = curr['status']?.toString();
         if (status == 'attente') initialPhase = RoundPhase.attente;
@@ -67,8 +71,9 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
         roundId: roundId,
         seedHash: seedHash,
       );
-    } catch (_) {
-      // Silencieux au démarrage si backend offline
+    } catch (e, pile) {
+      // MODIF : l'erreur est tracée au lieu d'être ignorée
+      debugPrint('Erreur chargement initial du jeu : $e\n$pile');
     }
   }
 

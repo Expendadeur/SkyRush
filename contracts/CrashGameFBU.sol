@@ -157,6 +157,8 @@ contract CrashGameFBU is Ownable, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
+    event RoundAnnule(uint256 indexed roundId, uint256 timestamp);
+
     event RetraitDemande(
         address indexed joueur,
         uint256 montantInterne,     // centimes-FBU
@@ -469,6 +471,31 @@ contract CrashGameFBU is Ownable, ReentrancyGuard, Pausable {
             seedRevele,
             block.timestamp
         );
+    }
+
+    /**
+     * @notice Annule le round en cours et rembourse les mises non encaissées.
+     *         Issue de secours si le seed est perdu ou le vol interrompu.
+     */
+    function annulerRound() external onlyOwner nonReentrant {
+        require(roundWaiting || roundActive, "Aucun round a annuler");
+
+        uint256 n = _activeBettors.length;
+        for (uint256 i = 0; i < n; i++) {
+            address joueur = _activeBettors[i];
+            uint256 mise = activeBetInterne[joueur];
+            if (mise > 0) {
+                activeBetInterne[joueur] = 0;
+                playerBalance[joueur] += mise;
+            }
+        }
+
+        roundSettled[currentRoundId] = true;
+        roundWaiting = false;
+        roundActive = false;
+        lastRoundTimestamp = block.timestamp;
+
+        emit RoundAnnule(currentRoundId, block.timestamp);
     }
 
     /**
@@ -797,7 +824,8 @@ contract CrashGameFBU is Ownable, ReentrancyGuard, Pausable {
         pure
         returns (uint256 crashPointX100_)
     {
-        uint256 h = uint256(keccak256(abi.encodePacked(seed))) % 10_000;
+        // Ne JAMAIS utiliser keccak256(seed) seul : c'est le seedHash public.
+        uint256 h = uint256(keccak256(abi.encodePacked(seed, "crash"))) % 10_000;
 
         if (h < 3_000) {
             return 100 + (h * 20 / 3_000); // 100 à 120

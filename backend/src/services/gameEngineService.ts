@@ -33,7 +33,8 @@ const ROUND_PAUSE_MS = 5_500; // >= 5s (ROUND_DELAY_SECONDS)
 const TICK_INTERVAL_MS = 100;
 
 export function calculerCrashPoint(seedHex: string): number {
-  const hash = ethers.keccak256(seedHex);
+  // Doit rester identique à _genererCrashPoint() du contrat
+  const hash = ethers.solidityPackedKeccak256(['bytes32', 'string'], [seedHex, 'crash']);
   const h = BigInt(hash) % 10_000n;
 
   if (h < 3_000n) {
@@ -68,6 +69,21 @@ class GameEngineService {
   private nextPhaseTimer: NodeJS.Timeout | null = null;
   private activeBets = new Map<string, ActiveBetEntry>();
   private compteAReboursLance = false; // AJOUT : le vol attend la première mise
+
+  private fileTx: Promise<unknown> = Promise.resolve();
+
+  // Une seule transaction opérateur à la fois (évite les collisions de nonce)
+  private envoyer(
+    creer: () => Promise<ethers.ContractTransactionResponse>
+  ): Promise<{ hash: string }> {
+    const resultat = this.fileTx.then(async () => {
+      const tx = await creer();
+      await tx.wait();
+      return { hash: tx.hash };
+    });
+    this.fileTx = resultat.catch(() => undefined);
+    return resultat;
+  }
 
   // AJOUT : lance le compte à rebours une seule fois, à la première mise du round
   private lancerCompteARebours(): void {
@@ -140,12 +156,9 @@ class GameEngineService {
     }
 
     const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-    const tx = await contract.placerMisePour(
-      wallet,
-      BigInt(miseInterne),
-      BigInt(autoCashoutX100)
+    const tx = await this.envoyer(() =>
+      contract.placerMisePour(wallet, BigInt(miseInterne), BigInt(autoCashoutX100))
     );
-    const receipt = await tx.wait();
 
     this.activeBets.set(wallet, {
       wallet,
@@ -158,7 +171,7 @@ class GameEngineService {
 
     return {
       roundId: this.currentRoundId,
-      txHash: receipt?.hash ?? tx.hash,
+      txHash: tx.hash,
       miseInterne,
       autoCashoutX100,
     };
@@ -210,14 +223,15 @@ class GameEngineService {
     bet.cashingOut = true;
     try {
       const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      const tx = await contract.executerCashout(bet.wallet, BigInt(multiX100));
-      const receipt = await tx.wait();
+      const tx = await this.envoyer(() =>
+        contract.executerCashout(bet.wallet, BigInt(multiX100))
+      );
       bet.cashedOut = true;
       return {
         roundId: this.currentRoundId,
         multiplicateurX100: multiX100,
         gainInterne: Math.floor((bet.miseInterne * multiX100) / 100),
-        txHash: receipt?.hash ?? tx.hash,
+        txHash: tx.hash,
       };
     } finally {
       bet.cashingOut = false;
@@ -228,6 +242,13 @@ class GameEngineService {
     if (!this.running) return;
 
     try {
+      const contract = getOperatorContractInstance(CrashGameFBU_ABI);
+      const etat = await contract.getEtatRound();
+      if (etat.enAttente || etat.enVol) {
+        await this.reprendreRound(Number(etat.roundId_), etat.seedHash_, etat.enVol);
+        return;
+      }
+
       this.activeBets.clear();
       this.currentMultiX100 = 100;
       this.compteAReboursLance = false; // AJOUT
@@ -238,10 +259,14 @@ class GameEngineService {
       this.currentSeedHash = ethers.keccak256(this.currentSeed);
       this.targetCrashPointX100 = calculerCrashPoint(this.currentSeed);
 
+      // Le seed est sauvegardé AVANT la transaction
+      await query(
+        `INSERT INTO round_seeds (seed_hash, seed) VALUES ($1, $2)`,
+        [this.currentSeedHash, this.currentSeed]
+      );
+
       // Phase 2 : Ouverture du round on-chain
-      const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      const txOuvrir = await contract.ouvrirRound(this.currentSeedHash);
-      await txOuvrir.wait();
+      await this.envoyer(() => contract.ouvrirRound(this.currentSeedHash));
 
       const chainRoundId = Number(await contract.currentRoundId());
       this.currentRoundId = chainRoundId;
@@ -269,13 +294,69 @@ class GameEngineService {
     }
   }
 
+  private async reprendreRound(roundId: number, seedHash: string, enVol: boolean): Promise<void> {
+    const contract = getOperatorContractInstance(CrashGameFBU_ABI);
+
+    if (enVol) {
+      // Crash non enregistré : on réessaie. Vol interrompu : on rembourse.
+      if (this.phase === 'crashed' && this.currentRoundId === roundId) {
+        await this.triggerCrash();
+        return;
+      }
+      await this.envoyer(() => contract.annulerRound());
+      logger.warn(`[GameEngine] Round #${roundId} interrompu en vol : annulé et remboursé`);
+      this.nextPhaseTimer = setTimeout(() => void this.runNextRound(), ROUND_PAUSE_MS);
+      return;
+    }
+
+    const res = await query(`SELECT seed FROM round_seeds WHERE seed_hash = $1`, [seedHash]);
+    const seed: string | undefined = res.rows[0]?.seed;
+    if (!seed) {
+      throw new Error(`Seed introuvable pour le round #${roundId} : appelez annulerRound().`);
+    }
+
+    this.currentRoundId = roundId;
+    this.currentSeed = seed;
+    this.currentSeedHash = seedHash;
+    this.targetCrashPointX100 = calculerCrashPoint(seed);
+    this.currentMultiX100 = 100;
+    this.compteAReboursLance = false;
+    this.activeBets.clear();
+
+    const parieurs: string[] = await contract.getActivesBettors();
+    for (const adresse of parieurs) {
+      const wallet = adresse.toLowerCase();
+      this.activeBets.set(wallet, {
+        wallet,
+        miseInterne: Number(await contract.activeBetInterne(adresse)),
+        autoCashoutX100: Number(await contract.autoCashoutX100(adresse)),
+        cashedOut: false,
+        cashingOut: false,
+      });
+    }
+
+    await query(
+      `INSERT INTO rounds (round_id_chain, seed_hash, status, started_at)
+       VALUES ($1, $2, 'attente', NOW())
+       ON CONFLICT (round_id_chain) DO NOTHING`,
+      [roundId, seedHash]
+    );
+
+    this.phase = 'attente';
+    logger.info(`[GameEngine] Round #${roundId} repris (${this.activeBets.size} mise(s))`);
+    if (this.activeBets.size > 0) {
+      this.lancerCompteARebours();
+    } else {
+      broadcastParams.roundOuvert(roundId, seedHash, PHASE_ATTENTE_MS / 1000);
+    }
+  }
+
   private async startFlightPhase(): Promise<void> {
     if (!this.running) return;
 
     try {
       const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      const txVol = await contract.demarrerVol();
-      await txVol.wait();
+      await this.envoyer(() => contract.demarrerVol());
 
       this.phase = 'vol';
       this.volStartTime = Date.now();
@@ -298,18 +379,6 @@ class GameEngineService {
         const valeurX100 = Math.max(100, Math.floor(multi * 100));
         this.currentMultiX100 = valeurX100;
 
-        if (valeurX100 >= this.targetCrashPointX100) {
-          crashing = true;
-          if (this.tickTimer) {
-            clearInterval(this.tickTimer);
-            this.tickTimer = null;
-          }
-          void this.triggerCrash();
-          return;
-        }
-
-        broadcastParams.multiplicateur(this.currentRoundId, valeurX100);
-
         // Vérification des auto-cashouts
         for (const bet of this.activeBets.values()) {
           if (
@@ -324,6 +393,18 @@ class GameEngineService {
             });
           }
         }
+
+        if (valeurX100 >= this.targetCrashPointX100) {
+          crashing = true;
+          if (this.tickTimer) {
+            clearInterval(this.tickTimer);
+            this.tickTimer = null;
+          }
+          void this.triggerCrash();
+          return;
+        }
+
+        broadcastParams.multiplicateur(this.currentRoundId, valeurX100);
       }, TICK_INTERVAL_MS);
     } catch (error) {
       logger.error('[GameEngine] Erreur démarrage du vol :', error);
@@ -337,11 +418,9 @@ class GameEngineService {
     try {
       this.phase = 'crashed';
       const contract = getOperatorContractInstance(CrashGameFBU_ABI);
-      const txCrash = await contract.declarerCrash(
-        BigInt(this.targetCrashPointX100),
-        this.currentSeed
+      await this.envoyer(() =>
+        contract.declarerCrash(BigInt(this.targetCrashPointX100), this.currentSeed)
       );
-      await txCrash.wait();
 
       await query(
         `UPDATE rounds
