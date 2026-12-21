@@ -34,12 +34,13 @@ frontend/.dart_tool/
 frontend/.flutter-plugins
 frontend/.flutter-plugins-dependencies
 frontend/.packages
+frontend/.firebase.json
 frontend/build/
 frontend/android/.gradle/
 frontend/android/local.properties
 frontend/ios/Pods/
 frontend/ios/.symlinks/
-
+frontend/windows/
 # ── IDE / système ──
 .vscode/
 .idea/
