@@ -74,38 +74,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── En-tête explicatif ──
-                Container(
-                  padding:      const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color:        const Color(0xFF0D2A0D),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppConstants.COULEUR_GAIN.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.info_outline,
-                        color: AppConstants.COULEUR_GAIN,
-                        size:  22,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          style: TextStyle(
-                            color:    AppConstants.COULEUR_TEXTE.withOpacity(0.85),
-                            fontSize: 13,
-                            height:   1.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 32),
+                // MODIF : encadré explicatif retiré à la demande
 
                 // ── Nom complet ──
                 _buildSectionLabel('Nom complet'),

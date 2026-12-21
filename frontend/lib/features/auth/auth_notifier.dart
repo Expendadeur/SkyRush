@@ -224,7 +224,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       await _ref.read(apiServiceProvider).soumettreKyc(
             walletAddress: state.walletAddress!,
-            phoneNumber: state.phoneNumber ?? lumicashNumber,
+            // MODIF : un compte Google peut donner un numéro vide (pas seulement null)
+            phoneNumber: (state.phoneNumber?.length ?? 0) >= 8
+                ? state.phoneNumber!
+                : lumicashNumber,
             nomComplet: nomComplet,
             lumicashNumber: lumicashNumber,
             ecocashNumber: ecocashNumber,

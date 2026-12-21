@@ -67,6 +67,17 @@ class GameEngineService {
   private tickTimer: NodeJS.Timeout | null = null;
   private nextPhaseTimer: NodeJS.Timeout | null = null;
   private activeBets = new Map<string, ActiveBetEntry>();
+  private compteAReboursLance = false; // AJOUT : le vol attend la première mise
+
+  // AJOUT : lance le compte à rebours une seule fois, à la première mise du round
+  private lancerCompteARebours(): void {
+    if (!this.running || this.phase !== 'attente' || this.compteAReboursLance) return;
+    this.compteAReboursLance = true;
+    broadcastParams.roundOuvert(this.currentRoundId, this.currentSeedHash, PHASE_ATTENTE_MS / 1000);
+    this.nextPhaseTimer = setTimeout(() => {
+      void this.startFlightPhase();
+    }, PHASE_ATTENTE_MS);
+  }
 
   public isRunning(): boolean {
     return this.running;
@@ -143,6 +154,7 @@ class GameEngineService {
       cashedOut: false,
       cashingOut: false,
     });
+    this.lancerCompteARebours(); // AJOUT
 
     return {
       roundId: this.currentRoundId,
@@ -165,6 +177,7 @@ class GameEngineService {
         cashedOut: false,
         cashingOut: false,
       });
+      this.lancerCompteARebours(); // AJOUT
     }
   }
 
@@ -217,6 +230,7 @@ class GameEngineService {
     try {
       this.activeBets.clear();
       this.currentMultiX100 = 100;
+      this.compteAReboursLance = false; // AJOUT
 
       // Phase 1 : Génération Provably Fair
       const seedBytes = crypto.randomBytes(32);
@@ -245,9 +259,7 @@ class GameEngineService {
         `[GameEngine] Round #${chainRoundId} ouvert (crash prévu: ${(this.targetCrashPointX100 / 100).toFixed(2)}x)`
       );
 
-      this.nextPhaseTimer = setTimeout(() => {
-        void this.startFlightPhase();
-      }, PHASE_ATTENTE_MS);
+      // MODIF : plus de départ automatique, voir lancerCompteARebours()
     } catch (error) {
       logger.error('[GameEngine] Erreur lors de l\'ouverture du round :', error);
       this.phase = 'inactif';

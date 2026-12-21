@@ -26,7 +26,7 @@ class AppConstants {
   static const int CHAIN_ID = int.fromEnvironment('CHAIN_ID', defaultValue: 80002);
 
   // ── Backend Node.js ──
-  static const String _apiBaseEnv = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://skyrush-yldr.onrender.com');
+  static const String _apiBaseEnv = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://skyrush-yldr.onrender.com/api'); // MODIF : ajout de /api
   static const String _wsBaseEnv = String.fromEnvironment('WS_URL', defaultValue: '');
 
   static String get API_BASE_URL {
@@ -36,7 +36,7 @@ class AppConstants {
 
   static String get WS_URL {
     if (_wsBaseEnv.isNotEmpty) return _wsBaseEnv;
-    return kIsWeb ? 'ws://https://skyrush-yldr.onrender.com' : 'ws://10.0.2.2:3000';
+    return 'wss://skyrush-yldr.onrender.com'; // MODIF : serveur Render (avant : adresse d'émulateur)
   }
 
   // ── Numéros Opérateur Mobile Money (Burundi) ──
