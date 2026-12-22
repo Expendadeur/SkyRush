@@ -75,6 +75,7 @@ export const broadcastParams = {
       walletAnonymise: anonymizeWallet(wallet),
       multiplicateurX100,
       gainInterne,
+      timestamp: Date.now(),
     });
   },
 
@@ -95,6 +96,7 @@ export const broadcastParams = {
     ioInstance?.to('active_round').emit('mise_placee', {
       walletAnonymise: anonymizeWallet(wallet),
       miseInterne,
+      timestamp: Date.now(),
     });
   },
 

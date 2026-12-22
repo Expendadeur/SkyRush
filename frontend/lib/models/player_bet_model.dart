@@ -12,6 +12,7 @@ class PlayerBetModel {
   final int? autoCashoutX100;
   final int? cashoutX100; // Null si pas encore cashout
   final int? gainInterne; // Null si pas encore cashout
+  final DateTime heure; // heure de la mise, puis du cashout
 
   PlayerBetModel({
     required this.walletAnonymise,
@@ -19,7 +20,8 @@ class PlayerBetModel {
     this.autoCashoutX100,
     this.cashoutX100,
     this.gainInterne,
-  });
+    DateTime? heure,
+  }) : heure = heure ?? DateTime.now();
 
   factory PlayerBetModel.fromJson(Map<String, dynamic> json) {
     return PlayerBetModel(
@@ -42,6 +44,7 @@ class PlayerBetModel {
       autoCashoutX100: this.autoCashoutX100,
       cashoutX100: cashoutX100 ?? this.cashoutX100,
       gainInterne: gainInterne ?? this.gainInterne,
+      heure: cashoutX100 != null ? DateTime.now() : this.heure,
     );
   }
 }

@@ -115,6 +115,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
           break;
         case 'solde_mis_a_jour':
           _ref.read(walletProvider.notifier).refreshSolde();
+          _verifierRefusMiseEnFile(d);
           break;
       }
     });
@@ -124,17 +125,31 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     _stopLocalTicker();
     _stopCountdown();
     final attente = (d['nbSecondesAttente'] as num?)?.toInt() ?? 10;
+    final int nouveauId = (d['roundId'] as num?)?.toInt() ?? state.roundId + 1;
+
+    // Même round déjà ouvert (le compte à rebours démarre à la 1re mise) :
+    // on relance seulement le décompte, sans effacer les mises ni l'état du joueur.
+    if (state.phase == RoundPhase.attente && nouveauId == state.roundId) {
+      state = state.copyWith(countdownSecondes: attente);
+      _startCountdown(attente);
+      return;
+    }
+
+    // La mise demandée pendant le vol devient la mise de ce round
+    final bool avaitFile = state.miseEnFileInterne > 0;
 
     state = state.copyWith(
       phase: RoundPhase.attente,
-      roundId: (d['roundId'] as num?)?.toInt() ?? state.roundId + 1,
+      roundId: nouveauId,
       seedHash: d['seedHash']?.toString(),
       countdownSecondes: attente,
       multiplicateurCourant: 1.0,
-      joueurAMise: false,
+      joueurAMise: avaitFile,
       joueurACashout: false,
-      miseJoueurInterne: 0,
-      autoCashoutJoueurX100: 0,
+      miseJoueurInterne: avaitFile ? state.miseEnFileInterne : 0,
+      autoCashoutJoueurX100: avaitFile ? state.autoEnFileX100 : 0,
+      miseEnFileInterne: 0,
+      autoEnFileX100: 0,
       miseActives: [],
       crashPointX100: null,
       messageErreur: null,
@@ -185,6 +200,9 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
 
   void _handleMisePlacee(Map<String, dynamic> d) {
     final newBet = PlayerBetModel.fromJson(d);
+    if (state.miseActives.any((b) => b.walletAnonymise == newBet.walletAnonymise)) {
+      return; // évite les doublons
+    }
     final updatedBets = List<PlayerBetModel>.from(state.miseActives)..add(newBet);
     state = state.copyWith(miseActives: updatedBets);
   }
@@ -280,8 +298,25 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
 
   // ── ACTIONS JOUEUR ──
 
+  // Une mise en file refusée au moment de l'ouverture du round (message ciblé sur ce wallet)
+  void _verifierRefusMiseEnFile(Map<String, dynamic> d) {
+    final wallet = _ref.read(walletAddressProvider)?.toLowerCase();
+    if (wallet == null || !state.joueurAMise) return;
+    final texte = d.toString().toLowerCase();
+    if (texte.contains('refusée') && texte.contains(wallet)) {
+      state = state.copyWith(
+        joueurAMise: false,
+        miseJoueurInterne: 0,
+        autoCashoutJoueurX100: 0,
+        messageErreur: 'Votre mise pour ce round a été refusée.',
+      );
+    }
+  }
+
   Future<void> placerMise(int montantInterne, int autoCashoutX100) async {
-    if (state.phase != RoundPhase.attente || state.joueurAMise) return;
+    final bool enAttente = state.phase == RoundPhase.attente;
+    if (state.miseEnFileInterne > 0) return;
+    if (enAttente && state.joueurAMise) return;
 
     final wallet = _ref.read(walletAddressProvider);
     if (wallet == null || wallet.isEmpty) {
@@ -292,18 +327,30 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     state = state.copyWith(chargement: true, messageErreur: null);
 
     try {
-      await _ref.read(apiServiceProvider).placeBet(
+      final res = await _ref.read(apiServiceProvider).placeBet(
             walletAddress: wallet,
             miseInterne: montantInterne,
             autoCashoutX100: autoCashoutX100,
           );
 
-      state = state.copyWith(
-        joueurAMise: true,
-        miseJoueurInterne: montantInterne,
-        autoCashoutJoueurX100: autoCashoutX100,
-        chargement: false,
-      );
+      final dynamic data = res['data'];
+      final bool serveurEnFile = data is Map && data['enFile'] == true;
+
+      if (!enAttente || serveurEnFile) {
+        // Mise pour le prochain round : le joueur peut continuer à regarder le vol
+        state = state.copyWith(
+          miseEnFileInterne: montantInterne,
+          autoEnFileX100: autoCashoutX100,
+          chargement: false,
+        );
+      } else {
+        state = state.copyWith(
+          joueurAMise: true,
+          miseJoueurInterne: montantInterne,
+          autoCashoutJoueurX100: autoCashoutX100,
+          chargement: false,
+        );
+      }
       _ref.read(walletProvider.notifier).refreshSolde();
     } catch (e) {
       state = state.copyWith(

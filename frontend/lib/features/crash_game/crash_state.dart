@@ -27,6 +27,10 @@ class CrashGameState {
   final bool joueurACashout;
   final double gainPotentielCourant;
 
+  // Mise demandée pendant le vol : placée à l'ouverture du round suivant
+  final int miseEnFileInterne;
+  final int autoEnFileX100;
+
   final String? messageErreur;
   final bool chargement;
 
@@ -45,6 +49,8 @@ class CrashGameState {
     this.autoCashoutJoueurX100 = 0,
     this.joueurACashout = false,
     this.gainPotentielCourant = 0.0,
+    this.miseEnFileInterne = 0,
+    this.autoEnFileX100 = 0,
     this.messageErreur,
     this.chargement = false,
   });
@@ -64,6 +70,8 @@ class CrashGameState {
     int? autoCashoutJoueurX100,
     bool? joueurACashout,
     double? gainPotentielCourant,
+    int? miseEnFileInterne,
+    int? autoEnFileX100,
     String? messageErreur,
     bool? chargement,
   }) {
@@ -82,6 +90,8 @@ class CrashGameState {
       autoCashoutJoueurX100: autoCashoutJoueurX100 ?? this.autoCashoutJoueurX100,
       joueurACashout: joueurACashout ?? this.joueurACashout,
       gainPotentielCourant: gainPotentielCourant ?? this.gainPotentielCourant,
+      miseEnFileInterne: miseEnFileInterne ?? this.miseEnFileInterne,
+      autoEnFileX100: autoEnFileX100 ?? this.autoEnFileX100,
       messageErreur: messageErreur,
       chargement: chargement ?? this.chargement,
     );

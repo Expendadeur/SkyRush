@@ -32,7 +32,7 @@ export function getWebSocketProvider(): WebSocketProvider {
     return wsProvider;
   }
 
-  logger.info(`Initialisation de la connexion WebSocket vers ${env.WS_RPC_URL}`);
+  logger.info('Initialisation de la connexion WebSocket RPC');
   wsProvider = new ethers.WebSocketProvider(env.WS_RPC_URL, env.CHAIN_ID);
 
   const socket = wsProvider.websocket as unknown as {
@@ -108,10 +108,21 @@ export function getReadContractInstance(abi: ethers.InterfaceAbi): ethers.Contra
  * Retourne une instance du contrat signée par l'opérateur (owner).
  * Lève une erreur explicite si ADMIN_PRIVATE_KEY n'est pas configurée.
  */
+let operatorSigner: ethers.NonceManager | null = null;
+
+/** À appeler après un échec d'envoi : le prochain nonce est relu sur la blockchain. */
+export function resetOperatorNonce(): void {
+  operatorSigner?.reset();
+}
+
 export function getOperatorContractInstance(abi: ethers.InterfaceAbi): ethers.Contract {
   if (!env.ADMIN_PRIVATE_KEY) {
     throw new Error('ADMIN_PRIVATE_KEY non configurée sur le backend.');
   }
-  const wallet = new ethers.Wallet(env.ADMIN_PRIVATE_KEY, getRpcProvider());
-  return new ethers.Contract(env.CONTRACT_ADDRESS, abi, wallet);
+  // Un seul signer partagé : plusieurs transactions peuvent partir sans attendre
+  // la précédente, avec des nonces qui se suivent.
+  if (!operatorSigner) {
+    operatorSigner = new ethers.NonceManager(new ethers.Wallet(env.ADMIN_PRIVATE_KEY, getRpcProvider()));
+  }
+  return new ethers.Contract(env.CONTRACT_ADDRESS, abi, operatorSigner);
 }

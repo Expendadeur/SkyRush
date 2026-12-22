@@ -61,7 +61,8 @@ class _BetPanelState extends ConsumerState<BetPanel> {
   }
 
   void _onMiser(CrashGameState state, int soldeInterne) {
-    if (state.phase != RoundPhase.attente || state.joueurAMise) return;
+    final bool enAttente = state.phase == RoundPhase.attente;
+    if (state.miseEnFileInterne > 0 || (enAttente && state.joueurAMise)) return;
 
     final int miseFBU = int.tryParse(_miseController.text.trim()) ?? 0;
     final int miseInterne = miseFBU * 100;
@@ -94,15 +95,21 @@ class _BetPanelState extends ConsumerState<BetPanel> {
   Widget build(BuildContext context) {
     final state = ref.watch(crashGameProvider);
     final walletState = ref.watch(walletProvider);
-    final bool canBet =
-        state.phase == RoundPhase.attente && !state.joueurAMise && !state.chargement;
+    final bool enAttente = state.phase == RoundPhase.attente;
+    final bool dejaMise = state.miseEnFileInterne > 0 || (enAttente && state.joueurAMise);
+    final bool canBet = !dejaMise && !state.chargement;
     final int? miseSaisieFbu = int.tryParse(_miseController.text.trim());
 
     String buttonLabel;
-    if (state.joueurAMise) {
+    if (state.miseEnFileInterne > 0) {
+      buttonLabel =
+          'PROCHAIN ROUND (${FbuFormatter.format(state.miseEnFileInterne)})';
+    } else if (enAttente && state.joueurAMise) {
       buttonLabel = 'MISE PLACÉE (${FbuFormatter.format(state.miseJoueurInterne)})';
     } else if (miseSaisieFbu != null && miseSaisieFbu > 0) {
-      buttonLabel = 'MISER ${FbuFormatter.format(miseSaisieFbu * 100)}';
+      buttonLabel = enAttente
+          ? 'MISER ${FbuFormatter.format(miseSaisieFbu * 100)}'
+          : 'MISER POUR LE PROCHAIN ROUND';
     } else {
       buttonLabel = 'ENTRER UNE MISE';
     }
@@ -194,7 +201,7 @@ class _BetPanelState extends ConsumerState<BetPanel> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor:
-                    state.joueurAMise ? Colors.grey : AppConstants.COULEUR_GAIN,
+                    dejaMise ? Colors.grey : AppConstants.COULEUR_GAIN,
                 disabledBackgroundColor: Colors.grey.shade800,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
