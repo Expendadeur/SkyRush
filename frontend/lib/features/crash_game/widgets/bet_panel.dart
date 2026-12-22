@@ -104,10 +104,17 @@ class _BetPanelState extends ConsumerState<BetPanel> {
     final int? miseSaisieFbu = int.tryParse(_miseController.text.trim());
 
     String buttonLabel;
+<<<<<<< HEAD
     if (enFile) {
       buttonLabel = 'PROCHAIN ROUND (${FbuFormatter.format(state.miseEnFileInterne)})';
     } else if (dejaMise) {
       buttonLabel = 'MISE PLACÉE (${FbuFormatter.format(state.miseJoueurInterne)})';
+=======
+    if (state.joueurAMise) {
+      buttonLabel = state.phase == RoundPhase.vol
+          ? 'EN VOL — CLIQUEZ SUR RÉCUPÉRER CI-DESSUS'
+          : 'MISE PLACÉE (${FbuFormatter.format(state.miseJoueurInterne)}) • RÉCUPÉRER AU VOL';
+>>>>>>> f905046 (correction)
     } else if (miseSaisieFbu != null && miseSaisieFbu > 0) {
       buttonLabel = enAttente
           ? 'MISER ${FbuFormatter.format(miseSaisieFbu * 100)}'

@@ -16,9 +16,14 @@ import { env } from '../config/env';
 import { logger } from '../config/logger';
 import { query } from '../config/db';
 import { CrashGameFBU_ABI } from '../blockchain/abi';
+<<<<<<< HEAD
 import { getOperatorContractInstance, resetOperatorNonce } from '../blockchain/provider';
 import { AppError } from '../middleware/errorHandler';
 import { broadcastParams, anonymizeWallet } from '../socket/gameSocket';
+=======
+import { getOperatorContractInstance } from '../blockchain/provider';
+import { anonymizeWallet, broadcastParams } from '../socket/gameSocket';
+>>>>>>> f905046 (correction)
 import { userService } from './userService';
 
 interface ActiveBetEntry {
@@ -27,9 +32,14 @@ interface ActiveBetEntry {
   autoCashoutX100: number;
   cashedOut: boolean;
   cashingOut: boolean;
+<<<<<<< HEAD
   cashoutX100?: number;
   gainInterne?: number;
   heure?: number;
+=======
+  cashoutX100: number | null;
+  gainInterne: number | null;
+>>>>>>> f905046 (correction)
 }
 
 const PHASE_ATTENTE_MS = 10_000;
@@ -73,6 +83,7 @@ class GameEngineService {
   private tickTimer: NodeJS.Timeout | null = null;
   private nextPhaseTimer: NodeJS.Timeout | null = null;
   private activeBets = new Map<string, ActiveBetEntry>();
+<<<<<<< HEAD
   private compteAReboursLance = false; // AJOUT : le vol attend la première mise
   // Mises demandées pendant le vol/crash : placées dès l'ouverture du round suivant
   private fileProchainRound = new Map<string, { miseInterne: number; autoCashoutX100: number }>();
@@ -85,6 +96,12 @@ class GameEngineService {
   private misesFermees = false;
 
   // Envoi sûr : une transaction à la fois, on attend qu'elle soit minée.
+=======
+  private compteAReboursLance = false;
+
+  private fileTx: Promise<unknown> = Promise.resolve();
+
+>>>>>>> f905046 (correction)
   private envoyer(
     creer: () => Promise<ethers.ContractTransactionResponse>
   ): Promise<{ hash: string }> {
@@ -102,6 +119,7 @@ class GameEngineService {
     return resultat;
   }
 
+<<<<<<< HEAD
   // Envoi rapide (cashouts) : la file n'attend que l'envoi. Les nonces se suivent,
   // donc les cashouts sont minés avant le declarerCrash envoyé après eux.
   private envoyerRapide(
@@ -126,6 +144,8 @@ class GameEngineService {
   }
 
   // AJOUT : lance le compte à rebours une seule fois, à la première mise du round
+=======
+>>>>>>> f905046 (correction)
   private lancerCompteARebours(): void {
     if (!this.running || this.phase !== 'attente' || this.compteAReboursLance) return;
     this.compteAReboursLance = true;
@@ -193,6 +213,7 @@ class GameEngineService {
       seedHash: this.currentSeedHash || null,
       multiplicateurX100: this.currentMultiX100,
       nbJoueurs: this.activeBets.size,
+<<<<<<< HEAD
       // AJOUT : champs lus par l'application Flutter au chargement
       attentePremierPari: this.phase === 'attente' && !this.compteAReboursLance,
       countdownSecondes: countdownRemaining,
@@ -208,6 +229,16 @@ class GameEngineService {
         cashoutX100: b.cashoutX100 ?? null,
         gainInterne: b.gainInterne ?? null,
         timestamp: b.heure ?? null,
+=======
+      attentePremierPari: this.phase === 'attente' && !this.compteAReboursLance,
+      countdownSecondes: countdownRemaining,
+      activeBets: Array.from(this.activeBets.values()).map((b) => ({
+        walletAnonymise: anonymizeWallet(b.wallet),
+        miseInterne: b.miseInterne,
+        autoCashoutX100: b.autoCashoutX100,
+        cashoutX100: b.cashoutX100,
+        gainInterne: b.gainInterne,
+>>>>>>> f905046 (correction)
       })),
     };
   }
@@ -294,6 +325,19 @@ class GameEngineService {
       this.misesEnCours.delete(wallet);
     }
 
+<<<<<<< HEAD
+=======
+    this.activeBets.set(wallet, {
+      wallet,
+      miseInterne,
+      autoCashoutX100,
+      cashedOut: false,
+      cashingOut: false,
+      cashoutX100: null,
+      gainInterne: null,
+    });
+
+>>>>>>> f905046 (correction)
     broadcastParams.misePlacee(wallet, miseInterne);
     broadcastParams.soldeMisAJour(wallet);
     this.lancerCompteARebours();
@@ -316,7 +360,12 @@ class GameEngineService {
         autoCashoutX100,
         cashedOut: false,
         cashingOut: false,
+<<<<<<< HEAD
         // FIX TS2322 : cashoutX100/gainInterne sont optionnels, on les omet (undefined) au lieu de null
+=======
+        cashoutX100: null,
+        gainInterne: null,
+>>>>>>> f905046 (correction)
       });
       broadcastParams.misePlacee(key, miseInterne);
       this.lancerCompteARebours();
@@ -356,6 +405,7 @@ class GameEngineService {
       const envoi = await this.envoyerRapide(() =>
         contract.executerCashout(bet.wallet, BigInt(multiX100))
       );
+<<<<<<< HEAD
       const gain = Math.floor((bet.miseInterne * multiX100) / 100);
       bet.cashedOut = true;
       bet.cashoutX100 = multiX100;
@@ -371,12 +421,29 @@ class GameEngineService {
           'Votre cashout a échoué sur la blockchain. Contactez le support.'
         );
       });
+=======
+      const gainInterne = Math.floor((bet.miseInterne * multiX100) / 100);
+      bet.cashedOut = true;
+      bet.cashoutX100 = multiX100;
+      bet.gainInterne = gainInterne;
+
+      broadcastParams.cashoutJoueur(bet.wallet, multiX100, gainInterne);
+      broadcastParams.soldeMisAJour(
+        bet.wallet,
+        `Gains récupérés à ${(multiX100 / 100).toFixed(2)}× !`
+      );
+>>>>>>> f905046 (correction)
 
       return {
         roundId: this.currentRoundId,
         multiplicateurX100: multiX100,
+<<<<<<< HEAD
         gainInterne: gain,
         txHash: envoi.hash,
+=======
+        gainInterne,
+        txHash: tx.hash,
+>>>>>>> f905046 (correction)
       };
     } finally {
       bet.cashingOut = false;
@@ -397,7 +464,10 @@ class GameEngineService {
       this.activeBets.clear();
       this.currentMultiX100 = 100;
       this.compteAReboursLance = false;
+<<<<<<< HEAD
       this.misesFermees = false; // AJOUT
+=======
+>>>>>>> f905046 (correction)
       this.countdownEndTime = 0;
 
       // Phase 1 : Génération Provably Fair
@@ -435,9 +505,12 @@ class GameEngineService {
       logger.info(
         `[GameEngine] Round #${chainRoundId} ouvert (attente premier pari — crash prévu: ${(this.targetCrashPointX100 / 100).toFixed(2)}x)`
       );
+<<<<<<< HEAD
 
       // MODIF : plus de départ automatique, voir lancerCompteARebours()
       this.traiterFile();
+=======
+>>>>>>> f905046 (correction)
     } catch (error) {
       logger.error('[GameEngine] Erreur lors de l\'ouverture du round :', error);
       this.phase = 'inactif';
@@ -479,7 +552,10 @@ class GameEngineService {
     this.targetCrashPointX100 = calculerCrashPoint(seed);
     this.currentMultiX100 = 100;
     this.compteAReboursLance = false;
+<<<<<<< HEAD
     this.misesFermees = false; // AJOUT
+=======
+>>>>>>> f905046 (correction)
     this.countdownEndTime = 0;
     this.activeBets.clear();
 
@@ -492,7 +568,12 @@ class GameEngineService {
         autoCashoutX100: Number(await contract.autoCashoutX100(adresse)),
         cashedOut: false,
         cashingOut: false,
+<<<<<<< HEAD
         // FIX TS2322 : cashoutX100/gainInterne sont optionnels, on les omet (undefined) au lieu de null
+=======
+        cashoutX100: null,
+        gainInterne: null,
+>>>>>>> f905046 (correction)
       });
     }
 

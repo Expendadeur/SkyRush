@@ -82,6 +82,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
             miseJoueurInterne = _entier(p['miseActiveInterne']) ?? 0;
           }
         } catch (_) {}
+<<<<<<< HEAD
       }
 
       // AJOUT : retrouver si ce joueur a déjà encaissé sur ce round
@@ -105,6 +106,11 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       state = state.copyWith(
         historiqueCrashPoints: crashes,
         joueurACashout: joueurACashout,
+=======
+      }
+
+      state = state.copyWith(
+>>>>>>> f905046 (correction)
         miseMaxInterne: miseMax,
         phase: initialPhase,
         roundId: roundId,
@@ -189,6 +195,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
 
     _stopLocalTicker();
     _stopCountdown();
+<<<<<<< HEAD
     final attente = (d['nbSecondesAttente'] as num?)?.toInt() ?? 10;
     final int nouveauId = (d['roundId'] as num?)?.toInt() ?? state.roundId + 1;
 
@@ -210,6 +217,14 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     state = state.copyWith(
       phase: RoundPhase.attente,
       roundId: nouveauId,
+=======
+    final int attente = _entier(d['nbSecondesAttente']) ?? 10;
+    final bool attentePremierPari = d['attentePremierPari'] == true;
+
+    state = state.copyWith(
+      phase: RoundPhase.attente,
+      roundId: newRoundId,
+>>>>>>> f905046 (correction)
       seedHash: d['seedHash']?.toString(),
       attentePremierPari: attentePremierPari,
       countdownSecondes: attentePremierPari ? 0 : attente,
@@ -285,6 +300,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     );
   }
 
+<<<<<<< HEAD
   void _handleMisePlacee(Map<String, dynamic> d) {
     final newBet = PlayerBetModel.fromJson(d);
     _upsertActiveBet(newBet);
@@ -298,10 +314,24 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
         .indexWhere((b) => b.walletAnonymise == newBet.walletAnonymise);
     if (index >= 0) {
       updatedBets[index] = newBet;
+=======
+  void _upsertActiveBet(PlayerBetModel newBet) {
+    final existingIdx = state.miseActives.indexWhere(
+      (b) => b.walletAnonymise.toLowerCase() == newBet.walletAnonymise.toLowerCase(),
+    );
+    final updatedBets = List<PlayerBetModel>.from(state.miseActives);
+    if (existingIdx >= 0) {
+      updatedBets[existingIdx] = newBet;
+>>>>>>> f905046 (correction)
     } else {
       updatedBets.add(newBet);
     }
     state = state.copyWith(miseActives: updatedBets);
+  }
+
+  void _handleMisePlacee(Map<String, dynamic> d) {
+    final newBet = PlayerBetModel.fromJson(d);
+    _upsertActiveBet(newBet);
   }
 
   void _handleCashoutJoueur(Map<String, dynamic> d) {
@@ -419,11 +449,14 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     }
   }
 
+<<<<<<< HEAD
   Future<void> placerMise(int montantInterne, int autoCashoutX100) async {
     final bool enAttente = state.phase == RoundPhase.attente;
     if (state.miseEnFileInterne > 0) return;
     if (enAttente && state.joueurAMise) return;
 
+=======
+>>>>>>> f905046 (correction)
     final wallet = _walletAddress;
     if (wallet == null || wallet.isEmpty) {
       state = state.copyWith(messageErreur: 'Portefeuille non initialisé.');
@@ -439,6 +472,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
             autoCashoutX100: autoCashoutX100,
           );
 
+<<<<<<< HEAD
       final dynamic data = res['data'];
       final bool serveurEnFile = data is Map && data['enFile'] == true;
 
@@ -457,6 +491,22 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
           chargement: false,
         );
       }
+=======
+      _upsertActiveBet(
+        PlayerBetModel(
+          walletAnonymise: PlayerBetModel.anonymize(wallet),
+          miseInterne: montantInterne,
+          autoCashoutX100: autoCashoutX100,
+        ),
+      );
+
+      state = state.copyWith(
+        joueurAMise: true,
+        miseJoueurInterne: montantInterne,
+        autoCashoutJoueurX100: autoCashoutX100,
+        chargement: false,
+      );
+>>>>>>> f905046 (correction)
       _ref.read(walletProvider.notifier).refreshSolde();
     } catch (e) {
       state = state.copyWith(

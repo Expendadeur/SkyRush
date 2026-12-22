@@ -13,6 +13,7 @@ class CrashGameState {
   final RoundPhase phase;
   final int roundId;
   final int countdownSecondes;
+  final bool attentePremierPari;
   final double multiplicateurCourant;
   final int? crashPointX100;
   final String? seedHash;
@@ -39,6 +40,7 @@ class CrashGameState {
     this.phase = RoundPhase.inactif,
     this.roundId = 0,
     this.countdownSecondes = 0,
+    this.attentePremierPari = false,
     this.multiplicateurCourant = 1.00,
     this.crashPointX100,
     this.seedHash,
@@ -61,6 +63,7 @@ class CrashGameState {
     RoundPhase? phase,
     int? roundId,
     int? countdownSecondes,
+    bool? attentePremierPari,
     double? multiplicateurCourant,
     int? crashPointX100,
     String? seedHash,
@@ -82,15 +85,19 @@ class CrashGameState {
       phase: phase ?? this.phase,
       roundId: roundId ?? this.roundId,
       countdownSecondes: countdownSecondes ?? this.countdownSecondes,
-      multiplicateurCourant: multiplicateurCourant ?? this.multiplicateurCourant,
+      attentePremierPari: attentePremierPari ?? this.attentePremierPari,
+      multiplicateurCourant:
+          multiplicateurCourant ?? this.multiplicateurCourant,
       crashPointX100: crashPointX100 ?? this.crashPointX100,
       seedHash: seedHash ?? this.seedHash,
       miseActives: miseActives ?? this.miseActives,
-      historiqueCrashPoints: historiqueCrashPoints ?? this.historiqueCrashPoints,
+      historiqueCrashPoints:
+          historiqueCrashPoints ?? this.historiqueCrashPoints,
       miseMaxInterne: miseMaxInterne ?? this.miseMaxInterne,
       joueurAMise: joueurAMise ?? this.joueurAMise,
       miseJoueurInterne: miseJoueurInterne ?? this.miseJoueurInterne,
-      autoCashoutJoueurX100: autoCashoutJoueurX100 ?? this.autoCashoutJoueurX100,
+      autoCashoutJoueurX100:
+          autoCashoutJoueurX100 ?? this.autoCashoutJoueurX100,
       joueurACashout: joueurACashout ?? this.joueurACashout,
       gainPotentielCourant: gainPotentielCourant ?? this.gainPotentielCourant,
       messageErreur: messageErreur,
