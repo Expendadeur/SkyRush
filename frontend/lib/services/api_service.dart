@@ -130,12 +130,13 @@ class ApiService {
     return get('/rounds/current');
   }
 
-  Future<Map<String, dynamic>> getGameState() async {
-    return get('/game/state');
-  }
-
   Future<Map<String, dynamic>> getRecentRounds({int limit = 20}) async {
     return get('/rounds/history', queryParams: {'limit': '$limit'});
+  }
+
+  // AJOUT : état en direct du moteur de jeu
+  Future<Map<String, dynamic>> getGameState() async {
+    return get('/game/state');
   }
 
   Future<Map<String, dynamic>> getPlayerBalance(String walletAddress) async {

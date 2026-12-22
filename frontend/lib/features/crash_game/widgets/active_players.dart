@@ -50,9 +50,20 @@ class ActivePlayersList extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       // Portefeuille anonymisé
-                      Text(
-                        bet.walletAnonymise,
-                        style: const TextStyle(color: Colors.white, fontFamily: 'monospace'),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            bet.walletAnonymise,
+                            style: const TextStyle(color: Colors.white, fontFamily: 'monospace'),
+                          ),
+                          Text(
+                            '${bet.heure.hour.toString().padLeft(2, '0')}:'
+                            '${bet.heure.minute.toString().padLeft(2, '0')}:'
+                            '${bet.heure.second.toString().padLeft(2, '0')}',
+                            style: const TextStyle(color: Colors.white38, fontSize: 10),
+                          ),
+                        ],
                       ),
                       // Mise
                       Text(
