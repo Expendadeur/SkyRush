@@ -1,7 +1,7 @@
 /**
  * lib/features/crash_game/widgets/cashout_button.dart
  * ─────────────────────────────────────────────────────────────────────────────
- * Bouton géant vert "CASHOUT" actif pendant le vol.
+ * Bouton géant vert "RÉCUPÉRER" actif pendant le vol dès que le joueur a misé.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -48,10 +48,31 @@ class _CashoutButtonState extends ConsumerState<CashoutButton>
   Widget build(BuildContext context) {
     final state = ref.watch(crashGameProvider);
 
-    if (!state.joueurAMise ||
-        state.joueurACashout ||
-        state.phase != RoundPhase.vol) {
+    if (!state.joueurAMise || state.phase != RoundPhase.vol) {
       return const SizedBox.shrink();
+    }
+
+    if (state.joueurACashout) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        padding: const EdgeInsets.symmetric(vertical: 14.0, horizontal: 16.0),
+        decoration: BoxDecoration(
+          color: AppConstants.COULEUR_GAIN.withOpacity(0.18),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppConstants.COULEUR_GAIN),
+        ),
+        child: const Text(
+          '✅ GAINS RÉCUPÉRÉS !',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppConstants.COULEUR_GAIN,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+          ),
+        ),
+      );
     }
 
     final int gainInterne = state.gainPotentielCourant.toInt();
@@ -79,7 +100,7 @@ class _CashoutButtonState extends ConsumerState<CashoutButton>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text(
-                      'CASHOUT',
+                      'RÉCUPÉRER',
                       style: TextStyle(
                         color: Colors.black,
                         fontSize: 22,

@@ -14,6 +14,7 @@ import { CrashGameFBU_ABI } from './abi';
 import { broadcastParams } from '../socket/gameSocket';
 import { houseService } from '../services/houseService';
 import { userService } from '../services/userService';
+import { gameEngineService } from '../services/gameEngineService';
 
 export function startBlockchainListener(): void {
   logger.info('Démarrage du listener blockchain...');
@@ -69,7 +70,9 @@ function setupContractEventListeners(): void {
           [id, seedHash]
         );
 
-        broadcastParams.roundOuvert(id, seedHash, 10);
+        if (!gameEngineService.isRunning()) {
+          broadcastParams.roundOuvert(id, seedHash, 10, true);
+        }
       } catch (err) {
         logger.error('Erreur SQL RoundOuvert:', err);
       }
@@ -119,8 +122,10 @@ function setupContractEventListeners(): void {
           }
         }
 
-        broadcastParams.misePlacee(wallet, Number(miseInterne));
-        broadcastParams.soldeMisAJour(wallet);
+        if (!gameEngineService.isRunning()) {
+          broadcastParams.misePlacee(wallet, Number(miseInterne));
+          broadcastParams.soldeMisAJour(wallet);
+        }
       } catch (err) {
         logger.error('Erreur SQL MisePlacee:', err);
       }
@@ -157,8 +162,10 @@ function setupContractEventListeners(): void {
           [Number(gainInterne), id]
         );
 
-        broadcastParams.cashoutJoueur(wallet, Number(multiplicateurX100), Number(gainInterne));
-        broadcastParams.soldeMisAJour(wallet, `Cashout réussi à ${(Number(multiplicateurX100) / 100).toFixed(2)}× !`);
+        if (!gameEngineService.isRunning()) {
+          broadcastParams.cashoutJoueur(wallet, Number(multiplicateurX100), Number(gainInterne));
+          broadcastParams.soldeMisAJour(wallet, `Cashout réussi à ${(Number(multiplicateurX100) / 100).toFixed(2)}× !`);
+        }
       } catch (err) {
         logger.error('Erreur SQL CashoutExecute:', err);
       }
@@ -214,7 +221,9 @@ function setupContractEventListeners(): void {
           );
         }
 
-        broadcastParams.crash(id, Number(crashPointX100));
+        if (!gameEngineService.isRunning()) {
+          broadcastParams.crash(id, Number(crashPointX100));
+        }
       } catch (err) {
         logger.error('Erreur SQL CrashSurvenu:', err);
       }

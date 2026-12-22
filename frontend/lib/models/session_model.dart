@@ -2,6 +2,7 @@
  * lib/models/session_model.dart
  * ─────────────────────────────────────────────────────────────────────────────
  * Modèle de données de l'historique complet d'une session de jeu (BDD).
+ * Parse de façon sûre les BIGINT/NUMERIC renvoyés en String par PostgreSQL.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -12,6 +13,7 @@ class SessionModel {
   final int? cashoutX100;
   final bool aGagne;
   final int gainInterne;
+  final int? crashPointX100;
   final DateTime createdAt;
 
   SessionModel({
@@ -21,19 +23,43 @@ class SessionModel {
     this.cashoutX100,
     required this.aGagne,
     required this.gainInterne,
+    this.crashPointX100,
     required this.createdAt,
   });
 
+  static int _toInt(dynamic v, [int fallback = 0]) {
+    if (v == null) return fallback;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString()) ?? fallback;
+  }
+
+  static int? _toNullableInt(dynamic v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
+  }
+
+  static bool _toBool(dynamic v) {
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    final s = v?.toString().toLowerCase();
+    return s == 'true' || s == '1' || s == 't';
+  }
+
   factory SessionModel.fromJson(Map<String, dynamic> json) {
     return SessionModel(
-      id: json['id'] ?? 0,
-      roundIdChain: json['round_id_chain'] ?? 0,
-      miseInterne: int.tryParse(json['mise_interne'].toString()) ?? 0,
-      cashoutX100: json['cashout_x100'],
-      aGagne: json['a_gagne'] ?? false,
-      gainInterne: int.tryParse(json['gain_interne'].toString()) ?? 0,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at']) 
+      id: _toInt(json['id']),
+      roundIdChain: _toInt(json['round_id_chain']),
+      miseInterne: _toInt(json['mise_interne']),
+      cashoutX100: _toNullableInt(json['cashout_x100']),
+      aGagne: _toBool(json['a_gagne']),
+      gainInterne: _toInt(json['gain_interne']),
+      crashPointX100: _toNullableInt(json['crash_point_x100']),
+      createdAt: json['created_at'] != null
+          ? (DateTime.tryParse(json['created_at'].toString())?.toLocal() ??
+              DateTime.now())
           : DateTime.now(),
     );
   }

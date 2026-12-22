@@ -91,6 +91,14 @@ CREATE TABLE IF NOT EXISTS transactions (
     validated_at        TIMESTAMPTZ
 );
 
+-- ── TABLE ROUND_SEEDS (sauvegarde crash-safe des seeds avant tx on-chain) ──
+CREATE TABLE IF NOT EXISTS round_seeds (
+    id          SERIAL PRIMARY KEY,
+    seed_hash   VARCHAR(66) NOT NULL UNIQUE,
+    seed        VARCHAR(66) NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ── TABLE HOUSE_STATS ──
 CREATE TABLE IF NOT EXISTS house_stats (
     id                       SERIAL PRIMARY KEY,

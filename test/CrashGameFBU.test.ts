@@ -6,7 +6,7 @@ import { CrashGameFBU } from "../typechain-types";
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 function calculerCrashPointJS(seed: string): bigint {
-  const hash = ethers.keccak256(seed);
+  const hash = ethers.solidityPackedKeccak256(["bytes32", "string"], [seed, "crash"]);
   const h = BigInt(hash) % BigInt(10_000);
   if (h < 3_000n) return 100n + (h * 20n) / 3_000n;
   if (h < 5_500n) return 120n + ((h - 3_000n) * 80n) / 2_500n;

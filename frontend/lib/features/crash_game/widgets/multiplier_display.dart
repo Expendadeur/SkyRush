@@ -2,7 +2,7 @@
  * lib/features/crash_game/widgets/multiplier_display.dart
  * ─────────────────────────────────────────────────────────────────────────────
  * Affiche le multiplicateur courant au centre de l'écran (rouge au crash)
- * ainsi que le compte à rebours pendant la phase d'attente.
+ * ainsi que l'attente du premier pari ou le compte à rebours avant décollage.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -44,14 +44,39 @@ class MultiplierDisplay extends ConsumerWidget {
     }
 
     if (state.phase == RoundPhase.attente) {
+      if (state.attentePremierPari || state.countdownSecondes <= 0) {
+        return const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'PLACEZ VOS MISES',
+              style: TextStyle(
+                color: AppConstants.COULEUR_GAIN,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 3,
+              ),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'En attente du 1er pari pour décoller',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        );
+      }
+
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
-            'PLACEZ VOS MISES',
+            'DÉCOLLAGE DANS',
             style: TextStyle(
               color: AppConstants.COULEUR_GAIN,
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               letterSpacing: 3,
             ),
@@ -71,7 +96,8 @@ class MultiplierDisplay extends ConsumerWidget {
     }
 
     final bool isCrashed = state.phase == RoundPhase.crashed;
-    final Color textColor = isCrashed ? AppConstants.COULEUR_PERTE : Colors.white;
+    final Color textColor =
+        isCrashed ? AppConstants.COULEUR_PERTE : Colors.white;
 
     return Column(
       mainAxisSize: MainAxisSize.min,

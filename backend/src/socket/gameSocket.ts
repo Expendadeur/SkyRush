@@ -47,10 +47,23 @@ export function anonymizeWallet(wallet: string): string {
 }
 
 export const broadcastParams = {
-  roundOuvert(roundId: number, seedHash: string, nbSecondesAttente: number = 10): void {
+  roundOuvert(
+    roundId: number,
+    seedHash: string,
+    nbSecondesAttente: number = 10,
+    attentePremierPari: boolean = false
+  ): void {
     ioInstance?.to('active_round').emit('round_ouvert', {
       roundId,
       seedHash,
+      nbSecondesAttente,
+      attentePremierPari,
+    });
+  },
+
+  compteARebours(roundId: number, nbSecondesAttente: number = 10): void {
+    ioInstance?.to('active_round').emit('compte_a_rebours', {
+      roundId,
       nbSecondesAttente,
     });
   },

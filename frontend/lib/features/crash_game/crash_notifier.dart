@@ -5,7 +5,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart'; // AJOUT : debugPrint
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -16,39 +16,32 @@ import 'crash_state.dart';
 
 final crashGameProvider =
     StateNotifierProvider<CrashGameNotifier, CrashGameState>((ref) {
-  return CrashGameNotifier(ref);
+  final wallet = ref.watch(walletAddressProvider);
+  return CrashGameNotifier(ref, wallet);
 });
 
 class CrashGameNotifier extends StateNotifier<CrashGameState> {
   final Ref _ref;
+  final String? _walletAddress;
   StreamSubscription? _wsSubscription;
   Timer? _localTickTimer;
   Timer? _countdownTimer;
   DateTime? _volStartTime;
 
-  CrashGameNotifier(this._ref) : super(CrashGameState()) {
+  CrashGameNotifier(this._ref, this._walletAddress) : super(CrashGameState()) {
     _initWebSocketListener();
     _loadInitialState();
   }
 
-  // AJOUT : PostgreSQL peut renvoyer les grands entiers sous forme de texte
   int? _entier(dynamic v) => int.tryParse('${v ?? ''}');
 
   Future<void> _loadInitialState() async {
     try {
       final api = _ref.read(apiServiceProvider);
 
-      // Charger les 20 derniers crashPoints
-      final histRes = await api.getRecentRounds(limit: 20);
-      final rawHist = histRes['data'] as List<dynamic>? ?? [];
-      final crashes = rawHist
-          .map((r) => _entier(r['crash_point_x100'])) // MODIF
-          .whereType<int>()
-          .toList();
-
-      // Charger le round en cours
-      final currRes = await api.getCurrentRound();
-      final curr = currRes['data'] as Map<String, dynamic>?;
+      // Charger l'état live du moteur de jeu (phase, roundId, mises actives, compte à rebours)
+      final gameRes = await api.getGameState();
+      final g = gameRes['data'] as Map<String, dynamic>?;
 
       // Charger miseMax depuis le contrat si dispo
       final miseMax = await _ref.read(blockchainServiceProvider).getMiseMax();
@@ -56,23 +49,61 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       RoundPhase initialPhase = state.phase;
       int roundId = state.roundId;
       String? seedHash = state.seedHash;
-      if (curr != null) {
-        roundId = _entier(curr['round_id_chain']) ?? 0; // MODIF
-        seedHash = curr['seed_hash']?.toString();
-        final status = curr['status']?.toString();
-        if (status == 'attente') initialPhase = RoundPhase.attente;
-        if (status == 'vol') initialPhase = RoundPhase.vol;
+      bool attentePremierPari = false;
+      int countdown = 0;
+      List<PlayerBetModel> activeBets = [];
+
+      if (g != null) {
+        roundId = _entier(g['roundId']) ?? 0;
+        seedHash = g['seedHash']?.toString();
+        attentePremierPari = g['attentePremierPari'] == true;
+        countdown = _entier(g['countdownSecondes']) ?? 0;
+
+        final phaseStr = g['phase']?.toString();
+        if (phaseStr == 'attente') initialPhase = RoundPhase.attente;
+        if (phaseStr == 'vol') initialPhase = RoundPhase.vol;
+        if (phaseStr == 'crashed') initialPhase = RoundPhase.crashed;
+
+        final rawBets = g['activeBets'] as List<dynamic>? ?? [];
+        activeBets = rawBets
+            .map((b) => PlayerBetModel.fromJson(Map<String, dynamic>.from(b as Map)))
+            .toList();
+      }
+
+      // Vérifier si ce joueur a déjà misé sur le round courant
+      bool joueurAMise = false;
+      int miseJoueurInterne = 0;
+      if (_walletAddress != null && _walletAddress!.isNotEmpty) {
+        try {
+          final playerRes = await api.getPlayerBalance(_walletAddress!);
+          final p = playerRes['data'] as Map<String, dynamic>?;
+          if (p != null) {
+            joueurAMise = p['aMiseCeRound'] == true;
+            miseJoueurInterne = _entier(p['miseActiveInterne']) ?? 0;
+          }
+        } catch (_) {}
       }
 
       state = state.copyWith(
-        historiqueCrashPoints: crashes,
         miseMaxInterne: miseMax,
         phase: initialPhase,
         roundId: roundId,
         seedHash: seedHash,
+        attentePremierPari: attentePremierPari,
+        countdownSecondes: countdown,
+        miseActives: activeBets,
+        joueurAMise: joueurAMise,
+        miseJoueurInterne: miseJoueurInterne,
       );
+
+      if (initialPhase == RoundPhase.attente &&
+          !attentePremierPari &&
+          countdown > 0) {
+        _startCountdown(countdown);
+      } else if (initialPhase == RoundPhase.vol) {
+        _startLocalTicker();
+      }
     } catch (e, pile) {
-      // MODIF : l'erreur est tracée au lieu d'être ignorée
       debugPrint('Erreur chargement initial du jeu : $e\n$pile');
     }
   }
@@ -81,9 +112,8 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     final wsService = _ref.read(websocketServiceProvider);
     wsService.connect();
 
-    final wallet = _ref.read(walletAddressProvider);
-    if (wallet != null && wallet.isNotEmpty) {
-      wsService.rejoindreRound(wallet);
+    if (_walletAddress != null && _walletAddress!.isNotEmpty) {
+      wsService.rejoindreRound(_walletAddress!);
     }
 
     _wsSubscription = wsService.eventStream.listen((payload) {
@@ -94,6 +124,9 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       switch (event) {
         case 'round_ouvert':
           _handleRoundOuvert(d);
+          break;
+        case 'compte_a_rebours':
+          _handleCompteARebours(d);
           break;
         case 'vol_demarre':
           _handleVolDemarre(d);
@@ -121,15 +154,29 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
   }
 
   void _handleRoundOuvert(Map<String, dynamic> d) {
+    final int newRoundId = _entier(d['roundId']) ?? state.roundId + 1;
+    final bool sameAttenteRound =
+        newRoundId == state.roundId && state.phase == RoundPhase.attente;
+
+    // Évite qu'un event RoundOuvert retardé efface la mise du joueur déjà placée
+    if (sameAttenteRound) {
+      if (d['seedHash'] != null) {
+        state = state.copyWith(seedHash: d['seedHash'].toString());
+      }
+      return;
+    }
+
     _stopLocalTicker();
     _stopCountdown();
-    final attente = (d['nbSecondesAttente'] as num?)?.toInt() ?? 10;
+    final int attente = _entier(d['nbSecondesAttente']) ?? 10;
+    final bool attentePremierPari = d['attentePremierPari'] == true;
 
     state = state.copyWith(
       phase: RoundPhase.attente,
-      roundId: (d['roundId'] as num?)?.toInt() ?? state.roundId + 1,
+      roundId: newRoundId,
       seedHash: d['seedHash']?.toString(),
-      countdownSecondes: attente,
+      attentePremierPari: attentePremierPari,
+      countdownSecondes: attentePremierPari ? 0 : attente,
       multiplicateurCourant: 1.0,
       joueurAMise: false,
       joueurACashout: false,
@@ -140,18 +187,35 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       messageErreur: null,
     );
 
+    if (!attentePremierPari && attente > 0) {
+      _startCountdown(attente);
+    }
+  }
+
+  void _handleCompteARebours(Map<String, dynamic> d) {
+    if (state.phase != RoundPhase.attente) return;
+    final int attente = _entier(d['nbSecondesAttente']) ?? 10;
+    _stopCountdown();
+    state = state.copyWith(
+      attentePremierPari: false,
+      countdownSecondes: attente,
+    );
     _startCountdown(attente);
   }
 
   void _handleVolDemarre(Map<String, dynamic> d) {
     _stopCountdown();
-    state = state.copyWith(phase: RoundPhase.vol, countdownSecondes: 0);
+    state = state.copyWith(
+      phase: RoundPhase.vol,
+      attentePremierPari: false,
+      countdownSecondes: 0,
+    );
     _startLocalTicker();
   }
 
   void _handleMultiplicateur(Map<String, dynamic> d) {
     if (state.phase != RoundPhase.vol) return;
-    final int valeurX100 = (d['valeurX100'] as num).toInt();
+    final int valeurX100 = _entier(d['valeurX100']) ?? 100;
     final double multi = valeurX100 / 100.0;
 
     double gainPotentiel = 0.0;
@@ -168,7 +232,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
   void _handleCrash(Map<String, dynamic> d) {
     _stopLocalTicker();
     _stopCountdown();
-    final int crashPoint = (d['crashPointX100'] as num).toInt();
+    final int crashPoint = _entier(d['crashPointX100']) ?? 100;
 
     final newHistory = List<int>.from(state.historiqueCrashPoints)
       ..insert(0, crashPoint);
@@ -183,32 +247,53 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     );
   }
 
-  void _handleMisePlacee(Map<String, dynamic> d) {
-    final newBet = PlayerBetModel.fromJson(d);
-    final updatedBets = List<PlayerBetModel>.from(state.miseActives)..add(newBet);
+  void _upsertActiveBet(PlayerBetModel newBet) {
+    final existingIdx = state.miseActives.indexWhere(
+      (b) => b.walletAnonymise.toLowerCase() == newBet.walletAnonymise.toLowerCase(),
+    );
+    final updatedBets = List<PlayerBetModel>.from(state.miseActives);
+    if (existingIdx >= 0) {
+      updatedBets[existingIdx] = newBet;
+    } else {
+      updatedBets.add(newBet);
+    }
     state = state.copyWith(miseActives: updatedBets);
   }
 
+  void _handleMisePlacee(Map<String, dynamic> d) {
+    final newBet = PlayerBetModel.fromJson(d);
+    _upsertActiveBet(newBet);
+  }
+
   void _handleCashoutJoueur(Map<String, dynamic> d) {
-    final String wallet = (d['wallet'] ?? d['walletAnonymise']).toString();
-    final int multiX100 = (d['multiplicateurX100'] as num).toInt();
-    final int gain = (d['gainInterne'] as num).toInt();
+    final String wallet = (d['wallet'] ?? d['walletAnonymise']).toString().toLowerCase();
+    final int multiX100 = _entier(d['multiplicateurX100']) ?? 100;
+    final int gain = _entier(d['gainInterne']) ?? 0;
 
     final updatedBets = state.miseActives.map((b) {
-      if (b.walletAnonymise == wallet) {
+      if (b.walletAnonymise.toLowerCase() == wallet) {
         return b.copyWith(cashoutX100: multiX100, gainInterne: gain);
       }
       return b;
     }).toList();
 
-    state = state.copyWith(miseActives: updatedBets);
+    bool isMe = false;
+    if (_walletAddress != null && _walletAddress!.isNotEmpty) {
+      isMe = PlayerBetModel.anonymize(_walletAddress!) == wallet;
+    }
+
+    state = state.copyWith(
+      miseActives: updatedBets,
+      joueurACashout: isMe ? true : state.joueurACashout,
+    );
   }
 
   void _handleNouveauRound(Map<String, dynamic> d) {
     _stopCountdown();
-    final delai = (d['delaiSecondes'] as num?)?.toInt() ?? 5;
+    final int delai = _entier(d['delaiSecondes']) ?? 5;
     state = state.copyWith(
       phase: RoundPhase.inactif,
+      attentePremierPari: false,
       countdownSecondes: delai,
       multiplicateurCourant: 1.0,
       joueurAMise: false,
@@ -283,7 +368,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
   Future<void> placerMise(int montantInterne, int autoCashoutX100) async {
     if (state.phase != RoundPhase.attente || state.joueurAMise) return;
 
-    final wallet = _ref.read(walletAddressProvider);
+    final wallet = _walletAddress;
     if (wallet == null || wallet.isEmpty) {
       state = state.copyWith(messageErreur: 'Portefeuille non initialisé.');
       return;
@@ -297,6 +382,14 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
             miseInterne: montantInterne,
             autoCashoutX100: autoCashoutX100,
           );
+
+      _upsertActiveBet(
+        PlayerBetModel(
+          walletAnonymise: PlayerBetModel.anonymize(wallet),
+          miseInterne: montantInterne,
+          autoCashoutX100: autoCashoutX100,
+        ),
+      );
 
       state = state.copyWith(
         joueurAMise: true,
@@ -321,7 +414,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
       return;
     }
 
-    final wallet = _ref.read(walletAddressProvider);
+    final wallet = _walletAddress;
     if (wallet == null || wallet.isEmpty) return;
 
     state = state.copyWith(chargement: true, messageErreur: null);
@@ -333,7 +426,7 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     } catch (e) {
       state = state.copyWith(
         chargement: false,
-        messageErreur: 'Cashout refusé : ${_parseError(e)}',
+        messageErreur: 'Récupération refusée : ${_parseError(e)}',
       );
     }
   }
@@ -368,9 +461,8 @@ class CrashGameNotifier extends StateNotifier<CrashGameState> {
     _stopCountdown();
     _wsSubscription?.cancel();
     final wsService = _ref.read(websocketServiceProvider);
-    final wallet = _ref.read(walletAddressProvider);
-    if (wallet != null && wallet.isNotEmpty) {
-      wsService.quitterRound(wallet);
+    if (_walletAddress != null && _walletAddress!.isNotEmpty) {
+      wsService.quitterRound(_walletAddress!);
     }
     super.dispose();
   }

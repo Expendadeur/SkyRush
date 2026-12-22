@@ -99,8 +99,7 @@ function genererSeedEtHash(): { seed: string; seedHash: string } {
  * Permet de vérifier la cohérence avant d'appeler le contrat.
  */
 function calculerCrashPointJS(seed: string): bigint {
-  const seedBytes = ethers.getBytes(seed);
-  const hash = ethers.keccak256(seedBytes);
+  const hash = ethers.solidityPackedKeccak256(["bytes32", "string"], [seed, "crash"]);
   const h = BigInt(hash) % BigInt(10_000);
 
   if (h < BigInt(3_000)) {

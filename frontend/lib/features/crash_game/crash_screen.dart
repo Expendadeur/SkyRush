@@ -14,12 +14,12 @@ import '../../core/utils/fbu_formatter.dart';
 import '../auth/auth_notifier.dart';
 import '../wallet/wallet_notifier.dart';
 import 'crash_notifier.dart';
+import 'crash_state.dart';
 import 'widgets/active_players.dart';
 import 'widgets/bet_panel.dart';
 import 'widgets/cashout_button.dart';
 import 'widgets/crash_chart.dart';
 import 'widgets/multiplier_display.dart';
-import 'widgets/round_history.dart';
 
 class CrashScreen extends ConsumerWidget {
   const CrashScreen({Key? key}) : super(key: key);
@@ -61,7 +61,6 @@ class CrashScreen extends ConsumerWidget {
           onPressed: () => context.push('/history'),
         ),
         actions: [
-          // Solde live cliquable → Wallet
           Center(
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
@@ -142,9 +141,6 @@ class CrashScreen extends ConsumerWidget {
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Column(
                   children: [
-                    // 1. Historique horizontal des derniers rounds
-                    const RoundHistory(),
-
                     // Badge Provably Fair + numéro de round
                     if (state.roundId > 0)
                       Padding(
@@ -174,7 +170,7 @@ class CrashScreen extends ConsumerWidget {
                         ),
                       ),
 
-                    // 2. Courbe de vol
+                    // Courbe de vol
                     SizedBox(
                       height: (constraints.maxHeight * 0.34).clamp(190.0, 320.0),
                       child: Stack(
@@ -190,17 +186,18 @@ class CrashScreen extends ConsumerWidget {
                       ),
                     ),
 
-                    // 3. Bouton Cashout
+                    // Bouton RÉCUPÉRER (affiché en vol dès que le joueur a misé)
                     const CashoutButton(),
 
-                    // 4. Panneau de Mise
-                    const Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                      child: BetPanel(),
-                    ),
+                    // Panneau de Mise (masqué en vol si le joueur a déjà misé pour mettre RÉCUPÉRER en avant)
+                    if (!(state.phase == RoundPhase.vol && state.joueurAMise))
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 16.0, vertical: 8.0),
+                        child: BetPanel(),
+                      ),
 
-                    // 5. Joueurs actifs
+                    // Liste des joueurs actifs
                     const SizedBox(
                       height: 220,
                       child: ActivePlayersList(),

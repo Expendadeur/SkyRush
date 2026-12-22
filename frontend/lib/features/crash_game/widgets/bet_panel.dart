@@ -100,7 +100,9 @@ class _BetPanelState extends ConsumerState<BetPanel> {
 
     String buttonLabel;
     if (state.joueurAMise) {
-      buttonLabel = 'MISE PLACÉE (${FbuFormatter.format(state.miseJoueurInterne)})';
+      buttonLabel = state.phase == RoundPhase.vol
+          ? 'EN VOL — CLIQUEZ SUR RÉCUPÉRER CI-DESSUS'
+          : 'MISE PLACÉE (${FbuFormatter.format(state.miseJoueurInterne)}) • RÉCUPÉRER AU VOL';
     } else if (miseSaisieFbu != null && miseSaisieFbu > 0) {
       buttonLabel = 'MISER ${FbuFormatter.format(miseSaisieFbu * 100)}';
     } else {

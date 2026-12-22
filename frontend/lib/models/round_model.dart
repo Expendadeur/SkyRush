@@ -22,14 +22,23 @@ class RoundModel {
     required this.nbJoueurs,
   });
 
+  static int _toInt(dynamic v, [int fallback = 0]) {
+    if (v == null) return fallback;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString()) ?? fallback;
+  }
+
   factory RoundModel.fromJson(Map<String, dynamic> json) {
     return RoundModel(
-      id: json['id'] ?? 0,
-      roundIdChain: json['round_id_chain'] ?? 0,
-      status: json['status'] ?? 'attente',
-      crashPointX100: json['crash_point_x100'],
-      seedHash: json['seed_hash'] ?? '',
-      nbJoueurs: json['nb_joueurs'] ?? 0,
+      id: _toInt(json['id']),
+      roundIdChain: _toInt(json['round_id_chain']),
+      status: (json['status'] ?? 'attente').toString(),
+      crashPointX100: json['crash_point_x100'] != null
+          ? _toInt(json['crash_point_x100'])
+          : null,
+      seedHash: (json['seed_hash'] ?? '').toString(),
+      nbJoueurs: _toInt(json['nb_joueurs']),
     );
   }
 }
