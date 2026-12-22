@@ -17,7 +17,7 @@ export const CrashGameFBU_ABI = [
   "event RetraitRejete(address indexed joueur, uint256 montantRestitueInterne, uint256 timestamp)",
   "event RetraitValide(address indexed joueur, uint256 montantInterne, uint256 timestamp)",
   "event RoundOuvert(uint256 indexed roundId, bytes32 seedHash, uint256 timestamp)",
-
+  "event RoundAnnule(uint256 indexed roundId, uint256 timestamp)",
   // ── Views ──
   "function getEtatRound() view returns (uint256 roundId_, bool enAttente, bool enVol, uint256 nbJoueurs, bytes32 seedHash_)",
   "function getInfosJoueur(address joueur) view returns (uint256 soldeInterne, uint256 miseActiveInterne, uint256 retraitEnAttenteInterne, bool aMiseCeRound)",
@@ -50,7 +50,7 @@ export const CrashGameFBU_ABI = [
   "function demanderRetraitPour(address joueur, uint256 montantInterne) external",
   "function pause() external",
   "function unpause() external",
-
+  "function annulerRound() external",
   // ── Fonctions Write (Joueur direct) ──
   "function placerMise(uint256 miseInterne, uint256 autoCashoutX100_) external",
   "function demanderRetrait(uint256 montantInterne) external"
